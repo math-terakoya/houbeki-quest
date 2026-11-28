@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<!-- © 2026 math-terakoya ／ CC BY-NC-SA 4.0（表示・非営利・継承）https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ja -->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;">
+<title>方べきクエスト</title>
+<style>
+  /* ===================== レトロRPG風CSS（三角比クエストと共通） ===================== */
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    height: 100%;
+    background: #000;
+    font-family: 'Courier New', 'ＭＳ ゴシック', 'Osaka-Mono', monospace;
+    color: #fff;
+    overflow: hidden;
+  }
+  body { display: flex; align-items: center; justify-content: center; font-feature-settings: "palt"; }
+  #game {
+    width: 100%;
+    max-width: 480px;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 900px;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    border: 2px solid #333;
+    overflow: hidden;
+  }
+
+.rpg-window {
+background: #000;
+border: 3px solid #fff;
+box-shadow: 0 0 0 3px #000, 0 0 0 5px #fff;
+padding: 8px;
+margin: 6px 8px;
+position: relative;
+}
+
+#status {
+display: grid;
+grid-template-columns: 1fr 1fr;
+column-gap: 14px;
+padding: 4px 10px;
+font-size: 12px;
+line-height: 1.7;
+flex-shrink: 0;
+}
+#status .row { display: flex; justify-content: space-between; }
+#status .label { color: #ffff00; letter-spacing: 1px; }
+#status .value { color: #fff; letter-spacing: 1px; }
+#status .wide { grid-column: 1 / -1; }
+
+.hearts { letter-spacing: 2px; color: #ff4444; }
+.hearts .empty { color: #444; }
+
+#battle {
+display: grid;
+grid-template-columns: 64px 1fr;
+align-items: center;
+gap: 6px;
+padding: 6px 8px;
+flex-shrink: 0;
+}
+#enemy { text-align: center; }
+#monster {
+font-size: 38px;
+line-height: 1.1;
+display: inline-block;
+transition: transform 0.15s, opacity 0.3s;
+text-shadow: 0 0 8px rgba(255,255,255,0.3);
+}
+#monster.boss { animation: bossFloat 2s ease-in-out infinite; text-shadow: 0 0 12px rgba(255,220,0,0.8); }
+@keyframes bossFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+#monster.hit { animation: hit 0.3s; }
+@keyframes hit {
+0%, 100% { transform: translateX(0); filter: brightness(1); }
+20% { transform: translateX(-8px); filter: brightness(3) hue-rotate(180deg); }
+40% { transform: translateX(8px); filter: brightness(3) hue-rotate(180deg); }
+60% { transform: translateX(-5px); filter: brightness(3); }
+80% { transform: translateX(5px); }
+}
+#monster.dying { animation: die 0.8s forwards; }
+@keyframes die {
+0% { opacity: 1; transform: scale(1); }
+50% { opacity: 0.7; transform: scale(1.1); filter: brightness(3); }
+100% { opacity: 0; transform: scale(0.3) rotate(180deg); }
+}
+#monster.miss-dmg { animation: miss 0.4s; }
+@keyframes miss { 0%, 100% { transform: translateX(0); } 50% { transform: scale(1.08); filter: brightness(1.3) sepia(0.3); } }
+#monsterName { font-size: 10px; color: #ffff00; letter-spacing: 1px; white-space: nowrap; }
+#monsterName.long { font-size: 9px; letter-spacing: 0; }
+#problem { text-align: center; min-width: 0; }
+#problem .label { color: #ffff00; font-size: 11px; letter-spacing: 1px; margin-bottom: 3px; }
+#problem .expr {
+color: #fff;
+font-size: 18px;
+font-family: 'Times New Roman', 'Hiragino Mincho ProN', serif;
+letter-spacing: 0.5px;
+line-height: 1.35;
+}
+#skipTut {
+position: absolute; top: 4px; right: 6px;
+background: #000; color: #aaa; border: 1px solid #666;
+font-family: inherit; font-size: 10px; padding: 2px 6px; cursor: pointer;
+}
+#skipTut.hidden { display: none; }
+#problemExpr .nw { display: inline-block; white-space: nowrap; }
+/* ゲーム中に 章えらびへ もどる ボタン（れんしゅう中と ダメージの あいだは かくす） */
+#mapBtn { position: absolute; top: 5px; right: 8px; background: #000; color: #aaa; border: 1px solid #666; font-family: inherit; font-size: 10px; padding: 2px 6px; cursor: pointer; z-index: 3; }
+#mapBtn.hidden { display: none; }
+#livesDisplay { margin-right: 58px; }   /* 右上の「≡ しょう」と かさならないよう ハートを 左へ */
+@media (max-width: 360px) { #mapBtn .mbt { display: none; } #livesDisplay { margin-right: 26px; } }   /* せまい 画面は「≡」だけ */
+#problem .expr.long { font-size: 15px; }
+#problem .expr.exam { font-size: 14px; text-align: left; line-height: 1.6; word-break: keep-all; }   /* ことばの 途中で 改行しない（空白で 切る） */
+#ruleBtn { display: block; margin: 3px auto 0; white-space: nowrap; background: #000; color: #aaa; border: 1px solid #666; font-family: inherit; font-size: 10px; padding: 2px 6px; cursor: pointer; z-index: 2; }
+
+#planeWrap { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; }
+#plane {
+position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+border: 2px solid #fff; touch-action: manipulation; cursor: pointer;
+}
+
+#message {
+min-height: 48px;
+max-height: 30vh;
+max-height: 30dvh;
+overflow-y: auto;
+font-size: 12px;
+line-height: 1.55;
+letter-spacing: 0;
+white-space: pre-wrap;
+flex-shrink: 0;
+padding: 6px 10px;
+}
+
+/* — ボタン（2列。出す・隠すは問題の種類で切りかえ） — */
+#controls { padding: 2px 8px 8px; flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.key {
+background: #000; border: 2px solid #fff; color: #fff;
+font-family: inherit; font-size: 15px; font-weight: bold;
+padding: 6px 4px; cursor: pointer; text-align: center; line-height: 1.25;
+min-height: 44px; touch-action: manipulation;
+}
+.key.hidden { display: none; }
+.key:active { transform: translateY(1px); }
+.key.on { background: #fff; color: #000; }
+.key.full { grid-column: 1 / -1; }
+.key.submit { background: #004488; color: #ffff00; }
+.key.submit:disabled { background: #222; color: #666; border-color: #666; cursor: default; }
+.key.opt { font-family: 'Times New Roman', 'Hiragino Mincho ProN', serif; font-weight: normal; font-size: 16px; }
+.key.right { background: #005522; color: #fff; border-color: #44ff88; }
+.key.wrong { background: #551111; color: #fff; border-color: #ff4444; }
+.key .eq { display: block; font-size: 10px; font-weight: normal; letter-spacing: 1px; opacity: 0.85; }
+#mineBtn, #ansBtn { font-size: 13px; min-height: 38px; word-break: keep-all; }
+.key.pulse { animation: pulse 0.9s ease-in-out infinite; }
+@keyframes pulse { 50% { background: #ffff00; color: #000; border-color: #ffff00; box-shadow: 0 0 0 3px #ffff00; } }
+
+/* — TeX 風の分数と根号（外から読み込まずに描く） — */
+.fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 0.78em; line-height: 1.08; margin: 0 2px; }
+.fr > .nu { border-bottom: 1.5px solid currentColor; padding: 0 3px 1px; }
+.fr > .de { padding: 1px 3px 0; }
+.rt { white-space: nowrap; }
+.bar { display: inline-block; width: 1.9em; height: 6px; border-radius: 2px; vertical-align: middle; margin: 3px 1px; }
+.bar.o { background: #ff9f43; }
+.bar.b { background: #4f8dff; }
+#defPoints .defr { font-family: 'Times New Roman', 'Hiragino Mincho ProN', serif; font-size: 16px; margin-top: 4px; }
+#defPoints .fr { font-size: 0.82em; }
+.rad { border-top: 1.5px solid currentColor; padding: 0 1px; margin-left: -1px; }
+/* — チュートリアルの指 — */
+/* 輪の中心が left/top（点の位置）に来て、指と文字はその下 */
+#tapHint { position: absolute; z-index: 5; pointer-events: none; transform: translate(-50%, 0); padding-top: 20px; text-align: center; }
+#tapHint.hidden, #btnHint.hidden { display: none; }
+#tapHint .ring {
+position: absolute; left: 50%; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+border: 3px solid #ffff00; border-radius: 50%; animation: ring 1s ease-out infinite;
+}
+@keyframes ring { 0% { transform: scale(0.4); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+#tapHint .finger { display: block; font-size: 34px; animation: tap 0.8s ease-in-out infinite; }
+@keyframes tap { 50% { transform: translateY(6px); } }
+#tapHint .txt {
+display: inline-block; margin-top: 2px; padding: 1px 6px; background: #000; border: 2px solid #ffff00;
+color: #ffff00; font-size: 12px; font-weight: bold; white-space: nowrap;
+}
+#btnHint {
+position: absolute; z-index: 60; pointer-events: none; font-size: 30px;
+transform: translate(-50%, -100%); animation: tapDown 0.8s ease-in-out infinite;
+}
+@keyframes tapDown { 50% { margin-top: 6px; } }
+
+/* — オーバーレイ — */
+.overlay {
+position: absolute; inset: 0; background: #000;
+display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+padding: 24px; z-index: 100; text-align: center;
+overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+/* 入りきる ときは まんなか、入りきらない ときは 上から スクロール（章が ふえても 下の ボタンまで とどく）。上下の 見えない すきまで まんなかに よせる */
+.overlay::before, .overlay::after { content: ''; flex: 1 0 0; }
+.overlay.hidden { display: none; }
+.overlay h1 { font-size: 28px; color: #ffff00; letter-spacing: 3px; margin-bottom: 20px; text-shadow: 3px 3px 0 #884400; line-height: 1.4; }
+.overlay p { font-size: 14px; color: #fff; line-height: 2; margin-bottom: 16px; letter-spacing: 1px; }
+.overlay .sub { color: #aaa; font-size: 12px; }
+.overlay .start-btn {
+background: #000; border: 3px solid #fff; box-shadow: 0 0 0 3px #000, 0 0 0 5px #fff;
+color: #ffff00; padding: 14px 28px; font-size: 16px; letter-spacing: 3px; cursor: pointer; margin-top: 20px; font-family: inherit;
+}
+.overlay .start-btn:active { background: #fff; color: #000; }
+.overlay .how-btn {
+background: #000; border: 2px solid #888; color: #ccc;
+padding: 8px 18px; font-size: 13px; letter-spacing: 2px; cursor: pointer; margin-top: 18px; font-family: inherit;
+}
+.overlay .hero { font-size: 64px; margin-bottom: 12px; }
+#chapterList { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 360px; }
+.chap { background: #000; border: 2px solid #fff; color: #fff; font-family: inherit; font-size: 14px; padding: 8px 10px; text-align: left; cursor: pointer; }
+.chap .unit { display: block; font-size: 11px; color: #aaa; margin-top: 2px; }
+.chap.locked { color: #666; border-color: #444; cursor: default; }
+.chap.reset { border-color: #888; color: #ccc; margin-top: 8px; }
+.how-btn.hidden { display: none; }
+.overlay .points {
+text-align: left; border: 3px solid #fff; box-shadow: 0 0 0 3px #000, 0 0 0 5px #fff;
+padding: 12px 14px; margin: 4px 0 8px; font-size: 13px; line-height: 2; letter-spacing: 0.5px;
+}
+.overlay .points b { color: #ffff00; }
+
+.dmg-float { position: absolute; font-size: 24px; font-weight: bold; pointer-events: none; animation: dmgFloat 1s forwards; z-index: 10; }
+@keyframes dmgFloat {
+0% { opacity: 1; transform: translateY(0) scale(0.6); }
+30% { transform: translateY(-16px) scale(1.2); }
+100% { opacity: 0; transform: translateY(-44px) scale(1); }
+}
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 50; }
+#flash.on { animation: flash 0.2s; }
+@keyframes flash { 0% { opacity: 0; } 50% { opacity: 0.6; } 100% { opacity: 0; } }
+.level-up {
+position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
+font-size: 32px; color: #ffff00; text-shadow: 3px 3px 0 #884400, 0 0 16px #ffff00;
+letter-spacing: 4px; z-index: 20; animation: lvUp 1.8s forwards; pointer-events: none; white-space: nowrap;
+}
+@keyframes lvUp {
+0% { opacity: 0; transform: translate(-50%, -30%) scale(0.5); }
+20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+100% { opacity: 0; transform: translate(-50%, -80%) scale(1); }
+}
+@media (max-height: 640px) {
+#status { line-height: 1.5; }
+#monster { font-size: 32px; }
+.key { min-height: 40px; font-size: 14px; }
+}
+#controls .nw { display: inline-block; white-space: nowrap; }
+/* — ボス戦 — */
+#game.boss-mid .rpg-window { border-color: #ff5a5a; box-shadow: 0 0 0 3px #000, 0 0 0 5px #ff5a5a; }
+#game.boss-final .rpg-window { border-color: #ffcc33; box-shadow: 0 0 0 3px #000, 0 0 0 5px #ffcc33; }
+#game.boss-mid #plane { border-color: #ff5a5a; }
+#game.boss-final #plane { border-color: #ffcc33; }
+.boss-warn {
+position: absolute; left: 0; right: 0; top: 38%; z-index: 40; pointer-events: none; text-align: center;
+font-size: 34px; font-weight: bold; letter-spacing: 4px; color: #fff; background: rgba(180,0,0,0.85);
+padding: 14px 0; text-shadow: 3px 3px 0 #400; animation: warn 2s forwards;
+}
+.boss-warn.final { background: rgba(170,120,0,0.9); text-shadow: 3px 3px 0 #430; }
+@keyframes warn { 0%, 20%, 40%, 60% { opacity: 1; } 10%, 30%, 50% { opacity: 0.35; } 85% { opacity: 1; } 100% { opacity: 0; } }
+.level-up.crit { color: #ff9900; font-size: 26px; text-shadow: 3px 3px 0 #662200, 0 0 18px #ff6600; }
+.chap .stars { float: right; color: #ffd84a; letter-spacing: 1px; }
+.chap .stars .dim { color: #444; }
+#progressDisplay { letter-spacing: 0; }
+#controls.three { grid-template-columns: 1fr 1fr 1fr; }
+#controls.three .key.opt { font-size: 20px; font-family: inherit; font-weight: bold; }
+.zukan-btn { background: #000; border: 2px solid #7fe8ff; color: #7fe8ff; font-family: inherit; font-size: 13px; padding: 6px 10px; margin-bottom: 10px; cursor: pointer; width: 100%; max-width: 360px; }
+.comp { color: #ffd84a; font-size: 15px; letter-spacing: 1px; margin-bottom: 8px; text-shadow: 0 0 10px rgba(255,216,74,0.6); }
+.comp.hidden { display: none; }
+#zukanList { width: 100%; max-width: 380px; text-align: left; font-size: 12px; line-height: 1.5; }
+#zukanList .zch { color: #ffff00; margin: 8px 0 2px; font-size: 12px; }
+#zukanList .zi { border: 1px solid #555; padding: 3px 6px; margin-bottom: 3px; display: grid; grid-template-columns: 18px 26px 1fr; align-items: center; }
+#zukanList .zi .mk { font-size: 14px; }
+#zukanList .zi .sp { font-size: 18px; text-align: center; }
+#zukanList .zi .tip { grid-column: 2 / -1; color: #aaa; font-size: 11px; }
+#zukanList .zi.lock { color: #555; }
+#zukanList .zi.got .mk { color: #ffd84a; }
+#zukanList .zi.master .mk { color: #44ff88; }
+#zukanList .zi.mabz { border: 2px solid #ffd84a; box-shadow: 0 0 6px rgba(255,216,74,0.7), inset 0 0 6px rgba(255,120,220,0.35); }
+#zukanList .zi.mabz.lock { color: #a08a3a; }
+#monster.mab { animation: bossFloat 1.6s ease-in-out infinite, mabHue 2.4s linear infinite; text-shadow: 0 0 12px #ff7ad9, 0 0 18px #7fe8ff; }
+@keyframes mabHue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+.boss-warn.mab { background: linear-gradient(90deg, rgba(255,90,180,0.85), rgba(255,216,74,0.9), rgba(90,200,255,0.85)); text-shadow: 3px 3px 0 #403; }
+/* せまい 画面：問題集の ことばを 少し 小さく、メッセージ欄を 少し 低く（図を のこす） */
+@media (max-width: 360px) { #problem .expr.exam { font-size: 13px; line-height: 1.45; } }
+@media (max-height: 640px) { #message { max-height: 22vh; max-height: 22dvh; } #problem .expr.exam { line-height: 1.4; } }
+
+/* — 選択肢が 長い とき（実際の 幅を 測って 文字を 小さく → 1列）。列は 中身に 押し広げられない — */
+#controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#controls.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#controls.one { grid-template-columns: minmax(0, 1fr); }
+.key { min-width: 0; max-width: 100%; overflow: hidden; }
+#game, #status, #message, #battle, #problem, #controls { min-width: 0; max-width: 100%; }
+#game { max-width: 480px; }   /* パソコンでも スマホの 幅で まんなかに（すぐ 上の 行で 100% に 広がらない ように。2026-10-27）*/
+#problem .expr.exam { display: inline-block; max-width: 100%; }   /* 問題集の ことばは かたまりごと まんなかに（行の 頭は そろえる） */
+#status .row { min-width: 0; gap: 4px; }
+#status .row .value { min-width: 0; word-break: keep-all; overflow-wrap: break-word; text-align: right; }   /* ことばの 途中で 折らない（空白で 折る） */
+#message { overflow-wrap: anywhere; }
+#problemExpr { overflow-wrap: break-word; }
+#status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#status .label { white-space: nowrap; }
+#status .row:not(.wide) .value { white-space: nowrap; }
+@media (max-width: 300px) { #status { column-gap: 6px; padding: 4px 6px; } }
+/* 文字が 大きい 設定で 縦に 入りきらない ときは 画面を 縦に スクロール（図は 100px より 小さく しない） */
+#game { overflow-y: auto; overflow-x: hidden; }
+#planeWrap { min-height: 170px; }   /* 角度・長さは 判断の 材料。文が 長くても 図を 小さく しすぎない（下は スクロール） */
+#game.tapfig #planeWrap { min-height: 230px; }   /* タップの 問題は 図を 小さく しない（指で 押し分けられる 大きさ） */
+#message { flex-shrink: 1; min-height: 48px; }   /* 縦が 足りない ときは まず メッセージを 小さく（中で スクロール）して ボタンを 画面に のこす */
+/* ことばの 途中で 改行しない（空白の ところで 折る。長すぎる ときだけ どこでも）*/
+#message, .overlay .points, .overlay p, #zukanList .tip { word-break: keep-all; overflow-wrap: anywhere; }
+/* 正解の 大きい まる（ほめる ことばつき）：2026-10-30 「正解かどうかが わかりにくい」→ 正解は 大きく ほめる */
+.maru { position: absolute; left: 50%; top: 46%; width: min(64vw, 290px); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 45; pointer-events: none;
+  border: 16px solid #ff4646; border-radius: 50%; box-shadow: 0 0 26px rgba(255,70,70,0.75), inset 0 0 26px rgba(255,70,70,0.5);
+  display: flex; align-items: center; justify-content: center; animation: maru 1.15s ease-out forwards; background: radial-gradient(circle, rgba(0,0,0,0.72) 55%, rgba(0,0,0,0.35) 100%); }
+.maru span { color: #fff; font-size: 30px; font-weight: bold; white-space: nowrap; letter-spacing: 2px; text-shadow: 3px 3px 0 #a00000, 0 0 14px #ff5050; }
+.maru.gold { border-color: #ffd84a; box-shadow: 0 0 30px rgba(255,216,74,0.85), inset 0 0 26px rgba(255,216,74,0.55); }
+.maru.gold span { text-shadow: 3px 3px 0 #8a5a00, 0 0 14px #ffd84a; }
+@keyframes maru { 0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; } 22% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+  36% { transform: translate(-50%, -50%) scale(1); } 78% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.04); opacity: 0; } }
+/* — 約束の 画面の 小さい 図（P が 内部・外部）— */
+#defFigs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 300px; margin: 0 auto 6px; flex-shrink: 0; }
+#defFigs .df { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+#defFigs canvas { width: 100%; height: auto; border: 1px solid #555; background: #000a18; }
+#defFigs .dn { font-size: 13px; color: #ffff00; margin-top: 3px; }
+#defPoints { max-width: 380px; }
+#plane { cursor: default; }
+#controls.one .key { min-height: 38px; padding: 4px; }
+@media (max-height: 640px) { #controls.one .key { min-height: 32px; padding: 2px 4px; } #controls.one .key.opt { font-size: 15px; } }   /* 選択肢が 1列の ときは 低く（図を のこす） */
+/* — 文字 大／小（11-20 先生：年配の 同僚から「問題の 文字が 小さい」。大 は ゲーム全体を 同じ 割合で 大きく。えらんだ ほうは この スマホ・パソコンに おぼえる） — */
+.moji { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; color: #aaa; font-size: 13px; letter-spacing: 1px; }
+.moji-btn { background: #000; border: 2px solid #666; color: #aaa; font-family: inherit; font-size: 15px; min-width: 44px; padding: 6px 10px; cursor: pointer; }
+.moji-btn.on { border-color: #ffff00; color: #ffff00; }
+#game.moji-big #controls .key.opt { font-size: 22px; }   /* 大 は 選択肢を さらに 大きく（11-20 先生：選択肢の 文字）。長い ときは fitOpts が 小さく する */
+#game.moji-big #controls.three .key.opt { font-size: 26px; }
+/* 問題の 文字を 大きく（11-25 先生）。図が 小さく なりすぎる ときは fitProblem が もどす */
+#problem .label { font-size: 14px; margin-bottom: 5px; }
+#problem .expr { font-size: 22px; }
+#problem .expr.long { font-size: 18px; }
+#problem .expr.exam { font-size: 17px; line-height: 1.5; }
+@media (max-width: 360px) { #problem .expr { font-size: 20px; } #problem .expr.long { font-size: 17px; } #problem .expr.exam { font-size: 15px; line-height: 1.45; } }
+@media (max-height: 640px) { #problem .expr.exam { line-height: 1.4; } }
+#game.moji-on #problem .label { font-size: 16px; }
+#game.moji-on #problem .expr { font-size: 26px; }
+#game.moji-on #problem .expr.long { font-size: 22px; }
+#game.moji-on #problem .expr.exam { font-size: 20px; }
+#battle { grid-template-columns: max-content minmax(0, 1fr); gap: 8px; }   /* 左の 列は「やくそく」ボタンの 幅まで 広げる */
+#enemy { min-width: 64px; }
+#skipTut:not(.hidden) ~ #problem .label { padding-right: 74px; text-align: left; }   /* れんしゅうの「とばす」ボタンに 見出しが 重ならない ように */
+.fr > .de:has(sup) { padding-top: 0.42em; }   /* 分母に 指数が ある ときは 横線から はなす（11-20 先生） */
+</style>
+</head>
+<body>
+<div id="game">
+
+  <div class="overlay" id="titleScreen">
+    <div class="hero">✖️</div>
+    <h1>方べき<br>クエスト</h1>
+    <p class="sub">～数学A 図形の性質～</p>
+    <p class="comp hidden" id="compTitle"></p>
+    <p style="margin-top:20px;">同じ 直線の 2つを 掛ける！<br>長さは P から はかれ！</p>
+    <button class="start-btn" id="startBtn">▶ はじめる</button>
+    <button class="how-btn" id="howBtn">？ あそびかた</button>
+    <div class="moji">もじ<button class="moji-btn" data-v="small">小</button><button class="moji-btn" data-v="big">大</button></div>
+    <p class="sub" style="margin-top:20px;font-size:10px;">どの 章からでも、何回でも。<br>第1〜4章を ★3 に すると さいごの 章</p>
+    <p class="sub" style="margin-top:14px;font-size:9px;opacity:0.7;">© 2026 math-terakoya　CC BY-NC-SA 4.0</p>
+  </div>
+
+  <div class="overlay hidden" id="tutDoneScreen">
+    <div class="hero">🎯</div>
+    <h1>れんしゅう<br>クリア！</h1>
+    <div class="points">
+      <div>・<b>方べきの 定理</b>：PA × PB ＝ PC × PD</div>
+      <div>・<b>組に するのは</b>：同じ 直線の 上の 2点</div>
+      <div>・<b>長さは</b>：どれも P から はかる（PB ＝ PA ＋ AB）</div>
+    </div>
+    <button class="start-btn" id="goBtn">▶ しょうえらびへ</button>
+  </div>
+
+  <div class="overlay hidden" id="defScreen">
+    <h1 style="font-size:20px;margin-bottom:8px;">方べきの 定理</h1>
+    <div id="defFigs">
+      <div class="df"><canvas id="defI" width="120" height="100"></canvas><span class="dn">P が 円の 内部</span></div>
+      <div class="df"><canvas id="defO" width="120" height="100"></canvas><span class="dn">P が 円の 外部</span></div>
+    </div>
+    <div class="points" id="defPoints">
+      <div>・<b>方べきの 定理</b>：点 P を 通る 2本の 直線が、円と A、B と C、D で 交わる とき　<b>PA × PB ＝ PC × PD</b></div>
+      <div>・P が 円の <b>内部</b>でも <b>外部</b>でも 同じ 式</div>
+      <div>・掛けるのは <b>同じ 直線の 上の 2つ</b>。長さは どれも <b>P から</b> はかる</div>
+      <div>・どちらも 相似な 三角形（△PAC と △PDB）の 辺の 比から 作られる</div>
+    </div>
+    <button class="start-btn" id="defClose">▶ たたかう</button>
+  </div>
+
+  <div class="overlay hidden" id="ruleScreen">
+    <div class="hero">📏</div>
+    <h1 style="font-size:20px;">この ゲームの 約束</h1>
+    <div class="points">
+      <div>・<b style="color:#ffd84a">きいろ</b>の 線が 求める 長さ。<b style="color:#7fe8ff">水色</b>の 数は わかって いる 長さ</div>
+      <div>・弓の 形の 線は、P から その 点までの 長さ</div>
+      <div>・答えの あと <b style="color:#4dff88">みどり</b>で 答えを 見せる</div>
+      <div>・計算は 少しだけ。どれと どれを 掛けるかを みきわめる</div>
+    </div>
+    <button class="how-btn" id="ruleDef">📐 方べきの 定理</button>
+    <button class="start-btn" id="ruleClose">▶ もどる</button>
+  </div>
+
+  <div class="overlay hidden" id="mapScreen">
+    <h1 style="font-size:20px;margin-bottom:6px;">しょうを えらべ</h1>
+    <p class="sub" id="mapLV" style="margin-bottom:8px;">ゆうしゃ LV 1</p>
+    <p class="comp hidden" id="mapComp"></p>
+    <button class="zukan-btn" id="zukanBtn">📖 モンスターずかん</button>
+    <div class="moji">もじ<button class="moji-btn" data-v="small">小</button><button class="moji-btn" data-v="big">大</button></div>
+    <div id="chapterList"></div>
+  </div>
+
+  <div class="overlay hidden" id="zukanScreen">
+    <h1 style="font-size:20px;margin-bottom:4px;">📖 モンスターずかん</h1>
+    <p class="comp hidden" id="zukanComp"></p>
+    <p class="sub" id="zukanCount" style="margin-bottom:4px;"></p>
+    <p class="sub" style="margin-bottom:4px;font-size:11px;line-height:1.6;">○ たおした　◎ にがてを こくふく した<br>（ボスの ◎ は ノーミスで たおした）</p>
+    <div id="zukanList"></div>
+    <button class="start-btn" id="zukanClose">▶ もどる</button>
+  </div>
+
+  <div class="overlay hidden" id="clearScreen">
+    <div class="hero" id="clearHero">🏰</div>
+    <h1 id="clearTitle">たおした！</h1>
+    <p id="clearText" style="white-space:pre-line;"></p>
+    <button class="start-btn" id="clearBtn">▶ しょうえらびへ</button>
+    <button class="how-btn" id="againBtn">🔁 もう一回</button>
+    <button class="how-btn hidden" id="resetBtn1">🔄 さいしょから あそぶ</button>
+  </div>
+
+  <div class="overlay hidden" id="resetScreen">
+    <div class="hero">🔄</div>
+    <h1 style="font-size:20px;">さいしょから あそぶ？</h1>
+    <p>★・LV・モンスターずかんの きろくが きえて、LV 1 から に なります。</p>
+    <button class="start-btn" id="resetYes">さいしょから</button>
+    <button class="how-btn" id="resetNo">やめる</button>
+  </div>
+
+  <div class="overlay hidden" id="quitScreen">
+    <div class="hero">🗺️</div>
+    <h1 style="font-size:20px;">しょうえらびに もどる？</h1>
+    <p>この 章は さいしょから やりなおしに なります。</p>
+    <button class="start-btn" id="quitYes">もどる</button>
+    <button class="how-btn" id="quitNo">つづける</button>
+  </div>
+
+  <div class="overlay hidden" id="gameOverScreen">
+    <div class="hero">💀</div>
+    <h1 style="color:#ff4444;text-shadow:3px 3px 0 #440000;">ぜんめつ…</h1>
+    <p>ゆうしゃは たおれてしまった…</p>
+    <p class="sub">この 章の さいしょから</p>
+    <button class="start-btn" id="retryBtn">▶ やりなおす</button>
+    <button class="how-btn" id="toMapBtn">しょうえらびへ</button>
+  </div>
+
+  <div class="rpg-window" id="status">
+    <button id="mapBtn" class="hidden">≡<span class="mbt"> しょう</span></button>
+    <div class="row"><span class="label">ゆうしゃ</span><span class="value" id="levelDisplay">LV 1</span></div>
+    <div class="row"><span class="label">ライフ</span><span class="value hearts" id="livesDisplay">♥♥♥</span></div>
+    <div class="row"><span class="label">こうげき</span><span class="value" id="attackDisplay">2</span></div>
+    <div class="row"><span class="label">てき</span><span class="value" id="enemyHpDisplay">HP 1</span></div>
+    <div class="row wide"><span class="label">しょう</span><span class="value" id="progressDisplay">&nbsp;</span></div>
+  </div>
+
+  <div class="rpg-window" id="message"><span id="msgText">&nbsp;</span></div>
+
+  <div class="rpg-window" id="battle">
+    <button id="skipTut" class="hidden">とばす ▶▶</button>
+    <div id="enemy"><div id="monster">🤝</div><div id="monsterName">クミアワセ</div><button id="ruleBtn">？ やくそく</button></div>
+    <div id="problem">
+      <div class="label" id="problemLabel">&nbsp;</div>
+      <div class="expr" id="problemExpr">&nbsp;</div>
+    </div>
+  </div>
+
+  <div id="planeWrap"><canvas id="plane" width="300" height="190"></canvas></div>
+
+  <div id="controls">
+    <button class="key opt hidden" data-i="0"></button>
+    <button class="key opt hidden" data-i="1"></button>
+    <button class="key opt hidden" data-i="2"></button>
+    <button class="key opt hidden" data-i="3"></button>
+    <button class="key submit full" id="decideBtn">けってい</button>
+    <button class="key full hidden" id="nextBtn">▼ つぎへ</button>
+  </div>
+
+  <div id="btnHint" class="hidden">👇</div>
+  <div id="flash"></div>
+</div>
+
+<!-- ========== しくみ（問題づくり・正解の 判定・図の 中身・図鑑）。画面には 触らない ========== -->
+<script id="core">
+(function (G) {
+'use strict';
+// 方べきクエスト：方べきの定理Ⅰ（点 P を 通る 2本の 直線が 円と 2点ずつで 交わる。PA × PB ＝ PC × PD）
+// P が 円の 内部（第1・2章）と 外部（第3・4章）。判断は「同じ 直線の 上の 2つを 掛ける」「長さは P から はかる」
+// 第5章は 方べきの定理Ⅱ（接線）用に あけて ある（locked）。答え方は 選択肢だけ
+const FIG = { ASPECT: 0.66 };
+function mulberry32(seed) {
+  let t = seed >>> 0;
+  return function () {
+    t = (t + 0x6D2B79F5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function ri(rng, lo, hi) { return lo + Math.floor(rng() * (hi - lo + 1)); }
+function pick(rng, a) { return a[Math.floor(rng() * a.length)]; }
+function shuffle(rng, arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const DEG = Math.PI / 180;
+const P_ = (deg, r = 1, c = [0, 0]) => [c[0] + r * Math.cos(deg * DEG), c[1] + r * Math.sin(deg * DEG)];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const unit = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+const O = [0, 0];
+
+// ---------- 図の 部品 ----------
+// 色：w 白・cy 水色・pt きいろ（求める 長さ）・ok みどり（答え）
+function figBase() {
+  const ask = [], ans = [];
+  return {
+    ask, ans,
+    circ: (o = O, r = 1, c = 'cy') => ask.push({ k: 'circ', o, r, c }),
+    seg: (a, b, c = 'w', w = 2.2, d = false, L = ask) => L.push({ k: 'seg', a, b, c, w, d }),
+    dot: (p, c = 'w', r = 3.6) => ask.push({ k: 'dot', p, c, r }),
+    lab: (p, s, c = 'w') => ask.push({ k: 'lab', p, s, c }),
+    num: (a, b, s, c = 'cy', away = null, L = ask) => L.push({ k: 'num', a, b, s, c, away }),
+    bow: (a, b, s, c = 'cy', away = null, L = ask) => L.push({ k: 'bow', a, b, s, c, away }),   // P から 遠い ほうの 点までの 長さ（弓の 形の 線と 数）
+  };
+}
+function finish(f, pts, more = []) {   // 図の 範囲（円と 点が ぜんぶ 入る）
+  const all = Object.values(pts).concat([[1, 0], [-1, 0], [0, 1], [0, -1]]).concat(more);
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]].forEach(p => f.ask.push({ k: 'dot', p, c: 'rgba(0,0,0,0)', r: 0 }));
+  return { ask: f.ask, ans: f.ans, tri: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.min(...ys)], [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...ys)]], pts, cen: O };
+}
+const labAll = (f, pts, names) => names.forEach(n => { f.dot(pts[n], n === 'P' ? 'oo' : 'w', n === 'P' ? 4.2 : 3.8); f.lab(pts[n], n, n === 'P' ? 'oo' : 'vx'); });
+
+// ---------- 図の 形（円は 半径 1。長さの 単位は 1 ／ R）----------
+// 内部：t ＝ [a, b, c, d]（1本めの 直線の P からの 長さ a・b、2本めの c・d。a × b ＝ c × d）
+function cfgIn(t, rot) {
+  const [a, b, c, d] = t, R = Math.max(a + b, c + d) / 2 * 1.06, p = Math.sqrt(R * R - a * b);
+  const f1 = Math.acos((b - a) / (2 * p)) / DEG, f2 = Math.acos((d - c) / (2 * p)) / DEG;
+  const und = x => { x = ((x % 180) + 180) % 180; return Math.min(x, 180 - x); };
+  const s = und(f1 + f2) >= und(f1 - f2) ? -1 : 1;   // 2本の 直線が なるべく 大きい 角で 交わる 向き
+  const P = P_(rot, p / R), u1 = P_(rot + f1), u2 = P_(rot + s * f2);
+  return { R, P, X1: add(P, mul(u1, a / R)), Y1: sub(P, mul(u1, b / R)), X2: add(P, mul(u2, c / R)), Y2: sub(P, mul(u2, d / R)), sep: und(f1 - s * f2) };
+}
+// 外部：t ＝ [a, b, c, d]（PA ＝ a ＜ PB ＝ b、PC ＝ c ＜ PD ＝ d）。k は 円の 大きさ（大きい ほど 2本の 直線が 開く）
+function cfgOut(t, rot, flip, k) {
+  const [a, b, c, d] = t, R = Math.max(b - a, d - c) / 2 * k, p = Math.sqrt(R * R + a * b);
+  const f1 = Math.acos((a + b) / (2 * p)) / DEG, f2 = Math.acos((c + d) / (2 * p)) / DEG;
+  const P = P_(rot, p / R), u1 = P_(rot + 180 + flip * f1), u2 = P_(rot + 180 - flip * f2);
+  return { R, P, A: add(P, mul(u1, a / R)), B: add(P, mul(u1, b / R)), C: add(P, mul(u2, c / R)), D: add(P, mul(u2, d / R)), sep: f1 + f2, wide: p / R + 1 };
+}
+// 数の 組（暗算できる 数だけ。図に 数を 書ける 長さ・2本の 直線が はっきり 分かれる 形だけ）
+const pairsOf = (n, lo, hi) => { const L = []; for (let x = lo; x * x <= n; x++) if (n % x === 0 && n / x <= hi) L.push([x, n / x]); return L; };
+const IN_T = [], OUT_T = [], MID_T = [];
+for (let n = 6; n <= 72; n++) {
+  const ps = pairsOf(n, 1, 12);
+  ps.forEach(p1 => ps.forEach(p2 => {
+    if (p1 === p2) return;
+    [[p1[0], p1[1]], [p1[1], p1[0]]].forEach(l1 => [[p2[0], p2[1]], [p2[1], p2[0]]].forEach(l2 => {
+      const t = l1.concat(l2), g = cfgIn(t, 0);
+      if (Math.min(...t) / g.R >= 0.43 && g.sep >= 42 && !IN_T.some(x => x.join() === t.join())) IN_T.push(t);   // 短い 線分は 数が P の 名前と 重なる ので 出さない
+    }));
+  }));
+}
+[[4, 9, 6, 6], [9, 4, 6, 6], [8, 18, 12, 12], [18, 8, 12, 12]].forEach(t => MID_T.push(t));   // まぼろし：P が 弦の 中点（c ＝ d）。短い 線分が 出ない 組だけ
+for (let n = 12; n <= 60; n++) {
+  const ps = pairsOf(n, 2, 12).filter(p => p[1] - p[0] >= 2);
+  ps.forEach(p1 => ps.forEach(p2 => {
+    if (p1 === p2) return;
+    const t = p1.concat(p2);
+    for (const k of [1.12, 1.3, 1.5, 1.8, 2.2]) {
+      const g = cfgOut(t, 180, 1, k);
+      if (g.sep < 34) continue;
+      if (g.sep <= 75 && Math.min(t[0], t[2], t[1] - t[0], t[3] - t[2]) / g.R >= 0.2 * g.wide) OUT_T.push({ t, k });   // 短い 線分は 数と 名前が 重なる ので 出さない
+      break;
+    }
+  }));
+}
+const pairName = (lines, i) => 'P' + lines[i][0] + ' × P' + lines[i][1];
+
+// ---------- 選択肢 ----------
+const o = (text, types, extra = {}) => Object.assign({ text, types }, extra);
+function lenOpts(right, wrongs) {   // 長さの 選択肢（同じ 値は 1つ。足りなければ となりの 数）
+  const L = [o(String(right), [])], seen = new Set([right]);
+  wrongs.concat([[right + 1, 'near'], [right - 1, 'near'], [right + 2, 'near']]).forEach(([v, t]) => { if (L.length < 4 && Number.isInteger(v) && v > 0 && !seen.has(v)) { seen.add(v); L.push(o(String(v), [t])); } });
+  return L;
+}
+const eqOpts = list => list.map(([text, t]) => o(text, t ? [t] : []));
+
+// ---------- 問題（形ごと）：fig・options・文・理由・確かめ用 ----------
+const IN_FORMS = ['iEq', 'iEqC', 'iEqN', 'iEqR', 'iLen', 'iLenC', 'iMid'];
+function makeQ(q) {
+  const m = q.mode, f = figBase();
+  let pts = {}, opts, short, exam, reason, hint, check, more = [];
+  if (IN_FORMS.includes(m)) {
+    // ---------- 第1・2章 P が 円の 内部 ----------
+    const g = cfgIn(q.t, q.rot), [a, b, c, d] = q.t;
+    const lines = q.lab === 'cyc' ? [['A', 'C'], ['B', 'D']] : [['A', 'B'], ['C', 'D']];   // cyc：円周の 順に A、B、C、D（弦は AC と BD）
+    const N = [lines[0][0], lines[0][1], lines[1][0], lines[1][1]], len = {};
+    pts = { P: g.P }; [g.X1, g.Y1, g.X2, g.Y2].forEach((p, i) => { pts[N[i]] = p; len[N[i]] = q.t[i]; });
+    const ch1 = lines[0].join(''), ch2 = lines[1].join(''), EQ = pairName(lines, 0) + ' ＝ ' + pairName(lines, 1);
+    const scene = '図で、円の 2つの 弦 ' + ch1 + '、' + ch2 + ' が 円の 内部の 点 P で 交わって いる。';
+    f.circ(); f.seg(g.X1, g.Y1); f.seg(g.X2, g.Y2);
+    // 数は、となりの 線から 遠い がわに 書く
+    const rays = N.map(n => Math.atan2(pts[n][1] - g.P[1], pts[n][0] - g.P[0]));
+    const side = n => {
+      const i = N.indexOf(n), gaps = rays.filter((_, j) => j !== i).map(r => { let x = r - rays[i]; while (x <= -Math.PI) x += 2 * Math.PI; while (x > Math.PI) x -= 2 * Math.PI; return x; });
+      const ccw = Math.min(...gaps.filter(x => x > 0).concat([9])), cw = Math.min(...gaps.filter(x => x < 0).map(x => -x).concat([9]));
+      const u = unit(sub(pts[n], g.P)), nv = [-u[1], u[0]], mid = mul(add(g.P, pts[n]), 0.5);
+      return add(mid, mul(nv, ccw < cw ? 0.3 : -0.3));
+    };
+    const numOf = (n, s, c = 'cy', L = f.ask) => f.num(add(g.P, mul(sub(pts[n], g.P), 0.3)), pts[n], s, c, side(n), L);   // 数は P から 少し はなして 書く（P の 名前と 重ならない）
+    const others = (x) => { const li = lines.findIndex(l => l.includes(x)), mate = lines[li].find(n => n !== x), ot = lines[1 - li]; return { mate, ot }; };
+    if (m === 'iEq' || m === 'iEqC') {
+      labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
+      const prod = (x, y, op = ' × ') => [x, y].sort().map(n => 'P' + n).join(op);
+      const cross1 = prod(N[0], N[2]) + ' ＝ ' + prod(N[1], N[3]), cross2 = prod(N[0], N[3]) + ' ＝ ' + prod(N[1], N[2]);
+      const sum = prod(N[0], N[1], ' ＋ ') + ' ＝ ' + prod(N[2], N[3], ' ＋ ');
+      opts = eqOpts(q.lab === 'cyc' ? [[EQ], [cross1, 'letters'], [cross2, 'cross'], [sum, 'sum']] : [[EQ], [cross1, 'cross'], [cross2, 'cross'], [sum, 'sum']]);
+      short = ['▼ 成り立つ 式は？', '弦 ' + ch1 + '、' + ch2 + ' が P で 交わる。成り立つ 式は？'];
+      exam = scene + 'この とき 成り立つ 式を 選べ。';
+      reason = ['P' + N[0] + ' と P' + N[1] + ' は 同じ 弦 ' + ch1 + ' の 上、P' + N[2] + ' と P' + N[3] + ' は 同じ 弦 ' + ch2 + ' の 上', '方べきの 定理：同じ 直線の 上の 2つを 掛ける → ' + EQ];
+      hint = '図で、P から 同じ 直線の 上に ある 2点を 組に する';
+      check = { eq: true, len };
+    }
+    if (m === 'iEqN') {
+      const x = N[3];
+      f.seg(g.P, pts[x], 'pt', 4.5);
+      N.slice(0, 3).forEach(n => numOf(n, String(len[n]))); numOf(x, 'x', 'pt');
+      labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
+      opts = eqOpts([[a + ' × ' + b + ' ＝ ' + c + ' × x'], [a + ' × ' + c + ' ＝ ' + b + ' × x', 'cross'], [a + ' ＋ ' + b + ' ＝ ' + c + ' ＋ x', 'sum'], [a + ' × x ＝ ' + b + ' × ' + c, 'cross']]);
+      const given = N.slice(0, 3).sort().map(n => 'P' + n + ' ＝ ' + len[n]).join('、');
+      short = ['▼ 成り立つ 式は？', given + '。P' + x + ' ＝ x と すると、成り立つ 式は？'];
+      exam = scene + given + '、P' + x + ' ＝ x と する とき、成り立つ 式を 選べ。';
+      reason = ['同じ 直線の 上の 2つを 掛ける：' + EQ, '数を 入れると ' + a + ' × ' + b + ' ＝ ' + c + ' × x'];
+      hint = '図で、P から 同じ 直線の 上に ある 2点を 組に する';
+      check = { eqN: true, len, x };
+      f.num(g.P, pts[x], String(d), 'ok', side(x), f.ans);
+    }
+    if (m === 'iEqR') {   // まぼろし：式を 変形する
+      labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
+      f.seg(g.P, pts.D, 'pt', 4.5);
+      opts = eqOpts([['{PA × PB|PC}'], ['{PA × PC|PB}', 'cross'], ['{PC|PA × PB}', 'inv'], ['PA × PB − PC', 'subR']]);
+      short = ['▼ PD を 表す 式は？', '弦 AB、CD が P で 交わる。PD ＝ ？'];
+      exam = scene + 'PD を PA、PB、PC で 表せ。';
+      reason = ['方べきの 定理：PA × PB ＝ PC × PD', '両辺を PC で わる → PD ＝ {PA × PB|PC}'];
+      hint = 'まず PA × PB ＝ PC × PD を 書いて から、PD ＝ の 形に する';
+      check = { eqR: true, len };
+    }
+    if (m === 'iLen' || m === 'iLenC') {
+      const x = N[q.unk], { mate, ot } = others(x), u = len[ot[0]], v = len[ot[1]], s = len[mate], right = len[x];
+      f.seg(g.P, pts[x], 'pt', 4.5);
+      N.filter(n => n !== x).forEach(n => numOf(n, String(len[n])));
+      labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
+      opts = lenOpts(right, [[u + v - s, 'sum'], [u * v, 'noDiv'], [u * s / v, 'cross'], [v * s / u, 'cross'], [Math.abs(u * v - s), 'subR']]);
+      const given = ['A', 'B', 'C', 'D'].filter(n => n !== x).map(n => 'P' + n + ' ＝ ' + len[n]).join('、');
+      short = ['▼ P' + x + ' の 長さは？', given + '。P' + x + ' ＝ ？'];
+      exam = scene + given + ' の とき、P' + x + ' の 長さを 求めよ。';
+      const L = 'P' + ot[0] + ' × P' + ot[1], Rr = 'P' + mate + ' × P' + x;
+      reason = ['方べきの 定理：' + EQ, u + ' × ' + v + ' ＝ ' + s + ' × P' + x + ' → P' + x + ' ＝ {' + u * v + '|' + s + '} ＝ ' + right];
+      hint = '同じ 直線の 上の 2つを 掛けて、式を 作る（' + L + ' ＝ ' + Rr + '）';
+      check = { len, x, val: right };
+      numOf(x, String(right), 'ok', f.ans);
+    }
+    if (m === 'iMid') {   // まぼろし：P が 弦 CD の 中点 → PC ＝ PD
+      f.seg(g.P, pts.C, 'pt', 4.5);
+      numOf('A', String(a)); numOf('B', String(b));
+      f.ask.push({ k: 'tick', a: g.P, b: pts.C, n: 2, c: 'cy' }); f.ask.push({ k: 'tick', a: g.P, b: pts.D, n: 2, c: 'cy' });
+      labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
+      opts = lenOpts(c, [[a * b, 'noRoot'], [a * b / 2, 'half'], [(a + b) / 2, 'sum'], [Math.abs(b - a), 'sum']]);
+      short = ['▼ PC の 長さは？', 'P は 弦 CD の 中点。PA ＝ ' + a + '、PB ＝ ' + b + '。PC ＝ ？'];
+      exam = scene + '点 P は 弦 CD の 中点で、PA ＝ ' + a + '、PB ＝ ' + b + ' の とき、PC の 長さを 求めよ。';
+      reason = ['P は CD の 中点 → PC ＝ PD', 'PA × PB ＝ PC × PD ＝ PC² → PC² ＝ ' + a + ' × ' + b + ' ＝ ' + a * b + ' → PC ＝ ' + c];
+      hint = '中点 だから PC ＝ PD。PC × PD を PC² と 書く';
+      check = { len, x: 'C', val: c, mid: true };
+      numOf('C', String(c), 'ok', f.ans); numOf('D', String(c), 'ok', f.ans);
+    }
+  } else {
+    // ---------- 第3・4章 P が 円の 外部（P、A、B と P、C、D が この 順に ならぶ）----------
+    const g = cfgOut(q.t, q.rot, q.flip, q.k), [a, b, c, d] = q.t, ab = b - a, cd = d - c;
+    pts = { P: g.P, A: g.A, B: g.B, C: g.C, D: g.D };
+    const len = { A: a, B: b, C: c, D: d };
+    const scene = '図で、円の 外部の 点 P を 通る 2本の 直線が、円と それぞれ 2点 A、B と 2点 C、D で 交わって いる。';
+    const ext = (p, far) => add(far, mul(unit(sub(far, p)), 0.16));
+    f.circ(); f.seg(g.P, ext(g.P, g.B)); f.seg(g.P, ext(g.P, g.D));
+    const out1 = g.D, out2 = g.B;   // 数は 2本の 直線の 外がわに 書く（もう 1本の 直線から 遠い がわ）
+    const bowMore = (far, away) => { const mid = mul(add(g.P, far), 0.5), u = unit(sub(far, g.P)); let nv = [-u[1], u[0]]; if ((mid[0] - away[0]) * nv[0] + (mid[1] - away[1]) * nv[1] < 0) nv = [-nv[0], -nv[1]]; more.push(add(mid, mul(nv, 0.5))); };
+    const bow = (n, s, c = 'cy', L = f.ask) => { const aw = n === 'B' ? out1 : out2; f.bow(g.P, pts[n], s, c, aw, L); bowMore(pts[n], aw); };
+    const EQ = 'PA × PB ＝ PC × PD';
+    const names = () => labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
+    if (m === 'oEq') {
+      names();
+      opts = eqOpts([[EQ], ['PA × AB ＝ PC × CD', 'fromP'], ['PA × PC ＝ PB × PD', 'cross'], ['PA ＋ PB ＝ PC ＋ PD', 'sum']]);
+      short = ['▼ 成り立つ 式は？', 'P を 通る 2本の 直線と 円。成り立つ 式は？'];
+      exam = scene + 'この とき 成り立つ 式を 選べ。';
+      reason = ['P が 円の 外部でも 同じ 式。長さは どれも P から はかる', '方べきの 定理：' + EQ + '（AB、CD では ない）'];
+      hint = '掛ける 長さを、どれも P から はかった 長さに する';
+      check = { eq: true, len, out: true };
+    }
+    if (m === 'oPB') {
+      f.seg(g.P, g.B, 'pt', 4.5);
+      f.num(g.P, g.A, String(a), 'cy', out1); f.num(g.A, g.B, String(ab), 'cy', out1);
+      names();
+      opts = lenOpts(b, [[ab, 'ab'], [Math.abs(ab - a), 'subAB'], [a * ab, 'mulAB']]);
+      short = ['▼ PB の 長さは？', 'PA ＝ ' + a + '、AB ＝ ' + ab + '。PB ＝ ？'];
+      exam = scene + 'PA ＝ ' + a + '、AB ＝ ' + ab + ' の とき、PB の 長さを 求めよ。';
+      reason = ['PB は P から B まで（A を 通りすぎる）', 'PB ＝ PA ＋ AB ＝ ' + a + ' ＋ ' + ab + ' ＝ ' + b];
+      hint = 'PB を、P から B まで 指で なぞる';
+      check = { len, x: 'B', val: b, out: true };
+      bow('B', String(b), 'ok', f.ans);
+    }
+    if (m === 'oEqN' || m === 'oEqX') {
+      f.num(g.P, g.A, String(a), 'cy', out1); f.num(g.A, g.B, String(ab), 'cy', out1); f.num(g.P, g.C, String(c), 'cy', out2);
+      if (m === 'oEqN') {
+        f.seg(g.P, g.D, 'pt', 4.5); bow('D', 'x', 'pt');
+        opts = eqOpts([[a + ' × ' + b + ' ＝ ' + c + ' × x'], [a + ' × ' + ab + ' ＝ ' + c + ' × x', 'fromP'], [a + ' × ' + c + ' ＝ ' + b + ' × x', 'cross'], [a + ' ＋ ' + b + ' ＝ ' + c + ' ＋ x', 'sum']]);
+        short = ['▼ 成り立つ 式は？', 'PA ＝ ' + a + '、AB ＝ ' + ab + '、PC ＝ ' + c + '。PD ＝ x と すると、成り立つ 式は？'];
+        exam = scene + 'PA ＝ ' + a + '、AB ＝ ' + ab + '、PC ＝ ' + c + '、PD ＝ x と する とき、成り立つ 式を 選べ。';
+        reason = ['長さは P から はかる：PB ＝ PA ＋ AB ＝ ' + a + ' ＋ ' + ab + ' ＝ ' + b, EQ + ' に 数を 入れると ' + a + ' × ' + b + ' ＝ ' + c + ' × x'];
+        check = { eqN: true, len, x: 'D', out: true };
+      } else {   // まぼろし：CD ＝ x
+        f.seg(g.C, g.D, 'pt', 4.5); f.num(g.C, g.D, 'x', 'pt', out2);
+        opts = eqOpts([[a + ' × ' + b + ' ＝ ' + c + ' × (' + c + ' ＋ x)'], [a + ' × ' + ab + ' ＝ ' + c + ' × x', 'fromP'], [a + ' × ' + b + ' ＝ ' + c + ' × x', 'fromPh'], [a + ' ＋ ' + b + ' ＝ ' + c + ' ＋ (' + c + ' ＋ x)', 'sum']]);
+        short = ['▼ 成り立つ 式は？', 'PA ＝ ' + a + '、AB ＝ ' + ab + '、PC ＝ ' + c + '。CD ＝ x と すると、成り立つ 式は？'];
+        exam = scene + 'PA ＝ ' + a + '、AB ＝ ' + ab + '、PC ＝ ' + c + '、CD ＝ x と する とき、成り立つ 式を 選べ。';
+        reason = ['長さは P から はかる：PB ＝ ' + a + ' ＋ ' + ab + ' ＝ ' + b + '、PD ＝ PC ＋ CD ＝ ' + c + ' ＋ x', EQ + ' に 入れると ' + a + ' × ' + b + ' ＝ ' + c + ' × (' + c + ' ＋ x)'];
+        check = { eqN: true, len, x: 'CD', out: true };
+      }
+      names();
+      hint = 'AB、CD の ままでは 掛けない。先に P から はかった 長さに する';
+      bow('B', String(b), 'ok', f.ans);
+    }
+    if (m === 'oLenP') {   // PB も P から はかった 長さで 出す
+      f.seg(g.P, g.D, 'pt', 4.5);
+      f.num(g.P, g.A, String(a), 'cy', out1); bow('B', String(b)); f.num(g.P, g.C, String(c), 'cy', out2);
+      names();
+      opts = lenOpts(d, [[a + b - c, 'sum'], [a * b, 'noDiv'], [a * c / b, 'cross'], [b * c / a, 'cross'], [Math.abs(a * b - c), 'subR']]);
+      short = ['▼ PD の 長さは？', 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '。PD ＝ ？'];
+      exam = scene + 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + ' の とき、PD の 長さを 求めよ。';
+      reason = ['方べきの 定理：' + EQ, a + ' × ' + b + ' ＝ ' + c + ' × PD → PD ＝ {' + a * b + '|' + c + '} ＝ ' + d];
+      hint = '同じ 直線の 上の 2つを 掛けて、式を 作る（' + EQ + '）';
+      check = { len, x: 'D', val: d, out: true };
+      bow('D', String(d), 'ok', f.ans);
+    }
+    if (m === 'oLenA') {   // 連れ問：① PB ＝ PA ＋ AB → ② PD
+      f.num(g.P, g.A, String(a), 'cy', out1); f.num(g.A, g.B, String(ab), 'cy', out1); f.num(g.P, g.C, String(c), 'cy', out2);
+      const given = 'PA ＝ ' + a + '、AB ＝ ' + ab + '、PC ＝ ' + c;
+      if (q.st2 !== 2) {
+        f.seg(g.P, g.B, 'pt', 4.5);
+        opts = lenOpts(b, [[ab, 'ab'], [Math.abs(ab - a), 'subAB'], [a * ab, 'mulAB']]);
+        short = ['▼ ① まず PB の 長さは？', given + '。PD を 求めたい。① まず PB ＝ ？'];
+        exam = scene + given + ' の とき、PD の 長さを 求めたい。① まず PB の 長さを 求めよ。';
+        reason = ['PB は P から B まで → PB ＝ PA ＋ AB ＝ ' + a + ' ＋ ' + ab + ' ＝ ' + b];
+        hint = '掛ける 長さは P から はかる。先に PB を 作る';
+        check = { len, x: 'B', val: b, out: true };
+        bow('B', String(b), 'ok', f.ans);
+      } else {
+        f.seg(g.P, g.D, 'pt', 4.5); bow('B', String(b));
+        opts = lenOpts(d, [[a * ab / c, 'fromP'], [a + b - c, 'sum'], [a * b, 'noDiv'], [a * c / b, 'cross'], [Math.abs(a * b - c), 'subR']]);
+        short = ['▼ ② PD の 長さは？', 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '。② PD ＝ ？'];
+        exam = scene + given + ' の とき、PB ＝ ' + b + ' で ある。② PD の 長さを 求めよ。';
+        reason = ['方べきの 定理：' + EQ + '（AB では なく PB ＝ ' + b + ' を 使う）', a + ' × ' + b + ' ＝ ' + c + ' × PD → PD ＝ {' + a * b + '|' + c + '} ＝ ' + d];
+        hint = '同じ 直線の 上の 2つを 掛けて、式を 作る（' + EQ + '）';
+        check = { len, x: 'D', val: d, out: true };
+        bow('D', String(d), 'ok', f.ans);
+      }
+      names();
+    }
+    if (m === 'oLenD') {   // まぼろし（連れ問）：① PD → ② CD ＝ PD − PC
+      f.num(g.P, g.A, String(a), 'cy', out1); bow('B', String(b)); f.num(g.P, g.C, String(c), 'cy', out2);
+      const given = 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c;
+      if (q.st2 !== 2) {
+        f.seg(g.P, g.D, 'pt', 4.5);
+        opts = lenOpts(d, [[a + b - c, 'sum'], [a * b, 'noDiv'], [a * c / b, 'cross'], [b * c / a, 'cross'], [Math.abs(a * b - c), 'subR']]);
+        short = ['▼ ① まず PD の 長さは？', given + '。CD を 求めたい。① まず PD ＝ ？'];
+        exam = scene + given + ' の とき、CD の 長さを 求めたい。① まず PD の 長さを 求めよ。';
+        reason = ['方べきの 定理：' + EQ, a + ' × ' + b + ' ＝ ' + c + ' × PD → PD ＝ {' + a * b + '|' + c + '} ＝ ' + d];
+        hint = '方べきの 定理で 出るのは P からの 長さ。先に PD の 式を 作る';
+        check = { len, x: 'D', val: d, out: true };
+        bow('D', String(d), 'ok', f.ans);
+      } else {
+        f.seg(g.C, g.D, 'pt', 4.5); bow('D', String(d));
+        opts = lenOpts(cd, [[d, 'noSub'], [d + c, 'addCD'], [c, 'pcOnly']]);
+        short = ['▼ ② CD の 長さは？', 'PC ＝ ' + c + '、PD ＝ ' + d + '。② CD ＝ ？'];
+        exam = scene + given + ' の とき、PD ＝ ' + d + ' で ある。② CD の 長さを 求めよ。';
+        reason = ['PD は P から D まで。CD は その うち C から D まで', 'CD ＝ PD − PC ＝ ' + d + ' − ' + c + ' ＝ ' + cd];
+        hint = 'PD から PC の 分を ひく 式を 作る';
+        check = { len, x: 'CD', val: cd, out: true };
+        f.num(g.C, g.D, String(cd), 'ok', out2, f.ans);
+      }
+      names();
+    }
+  }
+  const fig = finish(f, pts, more);
+  return { opts, short, exam: [exam], reason, hint, check, fig };
+}
+
+// ---------- 章・モンスター ----------
+const CHAPTERS = [
+  { ch: 1, lv: 1, title: '第1章 円の 内部の 点（式）', forms: ['iEq', 'iEqC', 'iEqN'], plays: [['iEq', 'iEq'], ['iEqC', 'iEqN'], ['iEqN', 'MAB']], noFirst: ['iEqC', 'iEqN'], intro: true,
+    mab: { form: 'iEqR', name: 'ワリザン', sprite: '➗', tip: 'PA × PB ＝ PC × PD の 両辺を PC で わると PD ＝ {PA × PB|PC}' }, boss: { name: 'ナイブオウ', sprite: '🏯' } },
+  { ch: 2, lv: 2, title: '第2章 円の 内部の 点（長さ）', forms: ['iLen', 'iLenC'], plays: [['iLen', 'iLen'], ['iLen', 'iLenC'], ['iLenC', 'MAB']], noFirst: ['iLenC'],
+    mab: { form: 'iMid', name: 'マンナカ', sprite: '⚖️', tip: 'P が 弦 CD の 中点なら PC ＝ PD → PA × PB ＝ PC²' }, boss: { name: 'ゲンオウ', sprite: '🏰' } },
+  { ch: 3, lv: 3, title: '第3章 円の 外部の 点（式）', forms: ['oEq', 'oPB', 'oEqN'], plays: [['oEq', 'oPB'], ['oPB', 'oEqN'], ['oEqN', 'MAB']], noFirst: ['oEqN'],
+    mab: { form: 'oEqX', name: 'カッコ', sprite: '🔗', tip: 'CD ＝ x の ときは PD ＝ PC ＋ x を かっこに 入れて 掛ける' }, boss: { name: 'ガイブオウ', sprite: '🗼' } },
+  { ch: 4, lv: 4, title: '第4章 円の 外部の 点（長さ）', forms: ['oLenP', 'oLenA'], plays: [['oLenP', 'oLenP'], ['oLenA', 'oLenA'], ['oLenA', 'MAB']], noFirst: ['oLenA'],
+    mab: { form: 'oLenD', name: 'ヒキザン', sprite: '✂️', tip: '方べきの 定理で 出るのは PD。CD ＝ PD − PC' }, boss: { name: 'カッセンオウ', sprite: '🌋' } },
+  { ch: 5, locked: true, title: '第5章 方べきの 定理Ⅱ（接線）' },   // 方べきの定理Ⅱ 用に あけて ある（2026-11-28 先生）
+  { ch: 6, final: true, title: 'さいごの 章', boss: { name: 'ホウベキノカミ', sprite: '🌕' } },
+];
+const DATA_V = 1;
+function migrateProg(pr) { return { stars: {}, gained: 0, done: false, v: DATA_V }; }
+function migrateZk(zk) { return { _v: DATA_V }; }
+const NORM_CH = CHAPTERS.filter(c => !c.final && !c.locked);
+const FORM_LV = {};
+NORM_CH.forEach(c => c.forms.forEach(f => { FORM_LV[f] = c.lv; }));
+NORM_CH.forEach(c => { if (c.mab) FORM_LV[c.mab.form] = c.lv; });
+const MAB_FORMS = NORM_CH.map(c => c.mab.form);
+const TAP_FORMS = [];
+const TWO = ['oLenA', 'oLenD'];   // 連れ問（① → ②）
+const MONSTERS = [
+  ['iEq', 'クミアワセ', '🤝', '同じ 弦の 上の 2つを 掛ける：PA × PB ＝ PC × PD'],
+  ['iEqC', 'ナマエダマシ', '🎭', '名前の 順では なく、図で 同じ 直線の 上の 2点を 組に する'],
+  ['iEqN', 'シキツクリ', '✏️', '数を 入れて 式を 作る（同じ 直線の 上の 2つを 掛ける）'],
+  ['iLen', 'ゲンノナガサ', '📏', 'PA × PB ＝ PC × PD に 数を 入れて、わり算で 求める'],
+  ['iLenC', 'マジワリ', '❎', '弦が AC と BD でも、同じ 直線の 上の 2つを 掛ける'],
+  ['oEq', 'ソトカラ', '🏹', '外部の 点でも PA × PB ＝ PC × PD（どれも P から はかる）'],
+  ['oPB', 'ピーカラビー', '📐', 'PB は P から B まで：PB ＝ PA ＋ AB'],
+  ['oEqN', 'ソトシキ', '🧮', 'AB では なく PB（＝ PA ＋ AB）を 掛ける'],
+  ['oLenP', 'ソトノナガサ', '🎯', '外部の 点でも PA × PB ＝ PC × PD に 数を 入れる'],
+  ['oLenA', 'ツギタシ', '🧩', '① PB ＝ PA ＋ AB　② PA × PB ＝ PC × PD'],
+].map(([id, name, sprite, tip]) => ({ id, ch: FORM_LV[id], name, sprite, tip }))
+  .concat(NORM_CH.map(c => ({ id: c.mab.form, ch: c.ch, name: c.mab.name, sprite: c.mab.sprite, tip: c.mab.tip, mab: true })))
+  .concat(NORM_CH.map(c => ({ id: 'boss' + c.ch, ch: c.ch, name: c.boss.name, sprite: c.boss.sprite, tip: '中ボス：' + c.title.replace(/^第\d章 /, '') + 'を 問題集の ことばで', boss: true })))
+  .concat([{ id: 'final', ch: CHAPTERS.length, name: CHAPTERS[CHAPTERS.length - 1].boss.name, sprite: CHAPTERS[CHAPTERS.length - 1].boss.sprite, tip: 'さいごの ボス：' + NORM_CH.length + 'つの 章を 問題集の ことばで', boss: true }]);
+const monsterOf = id => MONSTERS.find(m => m.id === id);
+function zukanAfter(zk, e) {
+  const z = Object.assign({}, zk), cur = z[e.id] || 0;
+  if (e.type === 'kill') z[e.id] = Math.max(cur, 1);
+  if (e.type === 'master') z[e.id] = 2;
+  if (e.type === 'boss') z[e.id] = Math.max(cur, e.noMiss ? 2 : 1);
+  return z;
+}
+function zukanCount(zk) {
+  const v = m => zk[m.id] || 0, base = MONSTERS.filter(m => !m.mab), mabs = MONSTERS.filter(m => m.mab);
+  const got = MONSTERS.filter(m => v(m) >= 1).length, mas = MONSTERS.filter(m => v(m) >= 2).length;
+  return { got, mas, all: MONSTERS.length, mabGot: mabs.filter(m => v(m) >= 1).length, mabAll: mabs.length,
+    comp: base.every(m => v(m) >= 1), shin: MONSTERS.every(m => v(m) >= 1), perfect: MONSTERS.every(m => v(m) >= 2) };
+}
+
+// ---------- 問題を つくる ----------
+const ROT_IN = [20, 70, 110, 160, 200, 250, 290, 340], ROT_OUT = [172, 180, 188, 352, 0, 8];
+const STD_T = IN_T.filter(t => t[0] !== t[1] && t[2] !== t[3]);
+const genIn = (rng, lab, T = IN_T) => ({ t: pick(rng, T), rot: pick(rng, ROT_IN), lab });
+const genOut = rng => { const e = pick(rng, OUT_T); return { t: e.t, k: e.k, rot: pick(rng, ROT_OUT), flip: pick(rng, [1, -1]) }; };
+const GEN = {
+  iEq: rng => genIn(rng, 'std'),
+  iEqC: rng => genIn(rng, 'cyc'),
+  iEqN: rng => genIn(rng, pick(rng, ['std', 'std', 'cyc']), STD_T),
+  iEqR: rng => genIn(rng, 'std'),
+  iLen: rng => Object.assign(genIn(rng, 'std'), { unk: pick(rng, [3, 3, 2]) }),
+  iLenC: rng => Object.assign(genIn(rng, 'cyc'), { unk: ri(rng, 0, 3) }),
+  iMid: rng => genIn(rng, 'std', MID_T),
+  oEq: genOut, oPB: genOut, oEqN: genOut, oEqX: genOut, oLenP: genOut, oLenA: genOut, oLenD: genOut,
+};
+function genPrm(form, rng) { return Object.assign({ mode: form, f: form }, GEN[form](rng)); }
+function build(prm, rng, opt = {}) {
+  const q = prm, form = q.f || q.mode, lv = FORM_LV[form];
+  const p = { lv, kind: 'fwd', prm, mode: q.mode, form, tap: false };
+  const mkStep = qq => { const Z = makeQ(qq); return { short: Z.short, exam: Z.exam, options: shuffle(rng, Z.opts).map(x => Object.assign({}, x, { correct: !x.types.length })), reason: Z.reason.slice(), hint: Z.hint, check: Z.check, fig: Z.fig }; };
+  const one = mkStep(q);
+  [p.label, p.display] = one.short; p.options = one.options; p.reason = one.reason; p.fig = one.fig; p.hint = one.hint; p.check = one.check;
+  if (opt.boss) {
+    p.label = '▼ 問題集の ことばで'; p.display = one.exam[0]; p.exam = true;
+    p.shortText = monsterOf(form).name + 'の 問題';
+    p.reason = p.reason.concat(['この 問題は 第' + lv + '章の「' + p.shortText + '」と おなじ']);
+  }
+  p.long = p.display.length > 26;
+  if (TWO.includes(q.mode)) {
+    const two = mkStep(Object.assign({}, q, { st2: 2 }));
+    const s1 = { label: opt.boss ? '▼ 問題集の ことばで（①）' : p.label, display: p.display, reason: p.reason, options: p.options, fig: p.fig, hint: p.hint, check: p.check };
+    const s2 = { label: opt.boss ? '▼ 問題集の ことばで（②）' : two.short[0], display: opt.boss ? two.exam[0] : two.short[1], reason: opt.boss ? two.reason.concat(['この 問題は 第' + lv + '章の「' + p.shortText + '」と おなじ']) : two.reason, options: two.options, fig: two.fig, hint: two.hint, check: two.check };
+    p.steps = [s1, s2];
+    useStep(p, 0);
+  }
+  return p;
+}
+function useStep(p, i) {
+  const st = p.steps[i];
+  Object.assign(p, { stepIdx: i, label: st.label, display: st.display, reason: st.reason, options: st.options, fig: st.fig, hint: st.hint, check: st.check });
+  p.long = p.display.length > 26;
+  return p;
+}
+
+// ---------- 判定・間違い方 ----------
+function judge(p, ans) { return p.options[ans.opt].correct; }
+function classify(p, ans) { return { types: p.options[ans.opt].types.slice() }; }
+const TYPE_TEXT = {
+  cross: '同じ 直線の 上の 2つを 掛ける（ちがう 直線の 点と 組に しない）', sum: '足すのでは なく 掛ける', letters: '名前の 順で 決めない（図で 同じ 直線の 上の 2点を 見る）',
+  fromP: 'AB や CD では なく、P から はかった PB、PD を 掛ける', fromPh: 'PD は P から D まで（PC ＋ CD）',
+  inv: '分子と 分母が 逆（PC で わる）', subR: '引くのでは なく、同じ 直線の もう 1つの 長さで わる', noDiv: '掛けた あと、同じ 直線の もう 1つの 長さで わる',
+  ab: 'AB の ままでは ない（PB ＝ PA ＋ AB）', subAB: '引くのでは なく 足す（PB ＝ PA ＋ AB）', mulAB: '掛けるのは まだ（先に PB ＝ PA ＋ AB）',
+  noRoot: 'それは PC² の 値（2乗して その 数に なる 数が PC）', half: '2 で わるのでは ない（2乗して その 数に なる 数が PC）',
+  noSub: 'それは PD の 長さ（CD ＝ PD − PC）', addCD: '足すのでは なく 引く（CD ＝ PD − PC）', pcOnly: 'それは PC の 長さ（CD ＝ PD − PC）', near: 'もう一度 式を 作って 計算する',
+};
+const MASTER_TEXT = { cross: '同じ 直線の 2つ', sum: '掛ける', letters: '図で 見る', fromP: 'P から はかる', fromPh: 'P から はかる', inv: '式の 変形', subR: 'わり算', noDiv: 'わり算',
+  ab: 'PB ＝ PA ＋ AB', subAB: 'PB ＝ PA ＋ AB', mulAB: 'PB ＝ PA ＋ AB', noRoot: '2乗', half: '2乗', noSub: 'CD ＝ PD − PC', addCD: 'CD ＝ PD − PC', pcOnly: 'CD ＝ PD − PC', near: '計算' };
+function describe(p, cls) { return cls.types.map(t => TYPE_TEXT[t]).join('、'); }
+function masterText(t) { return MASTER_TEXT[t]; }
+function likeOK(q, m) { return q.mode === m.mode; }
+
+// ---------- 章・ダメージ・HP ----------
+const MID_HP = 2, FINAL_HP = NORM_CH.length;
+const zakoHP = L => 1 + Math.floor(L / 2);
+const midHP = L => 7 + Math.floor(L / 2);
+const finalHP = L => (FINAL_HP === 5 ? 18 + 4 * L : 14 + 3 * L);
+const CRIT = 1 / 8;
+const comboBonus = n => Math.min(Math.max(n - 1, 0), 3);
+function damage(p, L, ev, rng, combo = 0) {
+  const d = (p.kind === 'rev' || p.exam ? 3 : 2) + (L - 1) + (p.target && p.target.lv ? 1 : 0) + comboBonus(combo);
+  const crit = (ev && ev.mastered && ev.mastered.length > 0) || rng() < CRIT;
+  return { d: crit ? d * 2 : d, crit };
+}
+const PLAYS = 3;
+function makeSlots(ch, rng, opt = {}) {
+  const C = CHAPTERS[ch - 1], mid = [...Array(MID_HP).keys()].map(() => ({ lv: C.lv, boss: true }));
+  if (C.locked) return [];
+  if (C.final) return shuffle(rng, NORM_CH.map(c => c.lv)).map(lv => ({ lv, boss: true }));
+  const play = opt.play === undefined ? ri(rng, 0, PLAYS - 1) : Math.min(opt.play, PLAYS - 1);
+  return C.plays[play].map(f => (f === 'MAB' ? { lv: C.lv, form: C.mab.form, mab: true, play } : { lv: C.lv, form: f, play })).concat(mid.map(s => Object.assign(s, { play })));
+}
+function newContext() { return { recent: [], weak: {}, log: [] }; }
+function makeProblem(slot, ctx, rng) {
+  const w = ctx.weak[slot.lv];
+  const nf = slot.play === 0 && CHAPTERS[slot.lv - 1].noFirst || [];   // ★0 は いちばん やさしい 形だけ
+  const forms = slot.form ? [slot.form] : CHAPTERS[slot.lv - 1].forms.filter(f => !nf.includes(f));
+  const fresh = prm => !ctx.recent.includes(JSON.stringify(prm));
+  const gen = () => genPrm(pick(rng, forms), rng);
+  let prm = null, target = false;
+  if (w) for (let i = 0; i < 400 && !prm; i++) { const c = gen(); if (likeOK(c, w.like) && fresh(c)) { prm = c; target = true; } }
+  for (let i = 0; i < 400 && !prm; i++) { const c = gen(); if (fresh(c)) prm = c; }
+  if (!prm) prm = gen();
+  const p = build(prm, rng, { boss: !!slot.boss });
+  if (slot.mab) { p.mab = true; p.label = '▼ まぼろしの 問題'; if (p.steps) p.steps[0].label = p.label; }
+  p.target = { lv: target };
+  p.key = JSON.stringify(prm);
+  ctx.recent.push(p.key); if (ctx.recent.length > 6) ctx.recent.shift();
+  return p;
+}
+function record(ctx, p, ok, cls, ms) {
+  const ev = { lv: p.lv, kind: p.kind, mode: p.mode, form: p.form, ok, types: cls ? cls.types : [], target: p.target, ms, mastered: [] };
+  const w = ctx.weak[p.lv];
+  if (ok) {
+    if (p.target.lv && w && ++w.got >= 2) { ev.mastered.push(...w.types); delete ctx.weak[p.lv]; }
+  } else {
+    const main = cls.types.slice();
+    if (main.length) ctx.weak[p.lv] = { types: main, like: p.prm, got: 0 };
+    else if (w && p.target.lv) w.got = 0;
+  }
+  ctx.log.push(ev);
+  return ev;
+}
+G.HbCore = {
+  FIG, DATA_V, migrateProg, migrateZk, TAP_FORMS, MAB_FORMS, TWO, IN_T, OUT_T, MID_T, IN_FORMS, cfgIn, cfgOut, makeQ,
+  CHAPTERS, NORM_CH, FORM_LV, MONSTERS, monsterOf, zukanAfter, zukanCount, GEN, genPrm, build, useStep, judge, classify,
+  describe, masterText, likeOK, TYPE_TEXT, MASTER_TEXT, MID_HP, FINAL_HP, zakoHP, midHP, finalHP, CRIT, comboBonus, damage, makeSlots, PLAYS,
+  newContext, makeProblem, record, mulberry32,
+};
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<!-- ========== 画面 ========== -->
+<script>
+(function () {
+'use strict';
+const C = window.HbCore;
+const MAX_LIVES = 3;
+const rng = Math.random;
+const $ = id => document.getElementById(id);
+const canvas = $('plane');
+const wrap = $('planeWrap');
+const gameEl = $('game');
+const monsterEl = $('monster');
+const optBtns = [...document.querySelectorAll('#controls .opt')];
+const ZK_KEY = 'houbeki-zukan', PROG_KEY = 'houbeki-progress', TUT_KEY = 'houbeki-tut';
+
+const state = {
+  ch: 1, slots: [], slotIdx: 0, hp: 1, maxHp: 1, lives: MAX_LIVES, combo: 0,
+  problem: null, opt: -1,
+  phase: 'idle',        // 'play' | 'busy' | 'next'
+  reveal: false, tut: null,
+  ctx: C.newContext(), onNext: null, bossMiss: false,
+};
+const chap = () => C.CHAPTERS[state.ch - 1];
+const nNormal = () => (chap().final ? 0 : state.nZako);
+const atBoss = () => state.slotIdx >= nNormal();
+const bossId = () => (chap().final ? 'final' : 'boss' + chap().ch);
+// 式の 文字を TeX 風の HTML に する（{分子|分母} は 横線の 分数）
+function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+const FR = (a, b) => '<span class="fr"><span class="nu">' + a + '</span><span class="de">' + b + '</span></span>';
+function mathHTML(text) { return esc(text).replace(/\{([^{}|]*)\|([^{}]*)\}/g, (m, a, b) => FR(a, b)); }
+const p = () => state.problem;
+
+// ---------- 図鑑の きろく ----------
+let memZk = { _v: C.DATA_V };
+function loadZk() {
+  try {
+    const z = JSON.parse(localStorage.getItem(ZK_KEY) || 'null');
+    if (!z) return memZk;
+    if (!(z._v >= C.DATA_V)) { const m = C.migrateZk(z); saveZk(m); return m; }
+    return z;
+  } catch (e) { return memZk; }
+}
+function saveZk(z) { z = Object.assign({}, z, { _v: C.DATA_V }); memZk = z; try { localStorage.setItem(ZK_KEY, JSON.stringify(z)); } catch (e) { /* 保存できなくても その回は 遊べる */ } }
+function zkEvent(e, lines) {
+  const before = loadZk(), after = C.zukanAfter(before, e), m = C.monsterOf(e.id);
+  saveZk(after);
+  if (!before[e.id] && after[e.id]) lines.push('📖 ずかんに「' + m.name + '」が のった！' + (after[e.id] >= 2 ? '（◎）' : ''));
+  else if ((before[e.id] || 0) < 2 && after[e.id] >= 2) lines.push('📖「' + m.name + '」が ◎ に なった！');
+}
+function compText(zk) { const k = C.zukanCount(zk); return k.perfect ? '👑 かんぜん コンプ' : k.shin ? '👑 しんの コンプ' : k.comp ? '👑 ずかん コンプ！' : ''; }
+function renderTitleComp() { const t = compText(loadZk()); $('compTitle').textContent = t; $('compTitle').classList.toggle('hidden', !t); }
+
+// ---------- 表示 ----------
+function renderStatus() {
+  const c = chap(), n = nNormal(), L = heroLV();
+  $('levelDisplay').textContent = 'LV ' + L;
+  $('attackDisplay').textContent = String(attack(L));
+  $('livesDisplay').innerHTML = '♥'.repeat(Math.max(0, state.lives)) + '<span class="empty">' + '♡'.repeat(MAX_LIVES - Math.max(0, state.lives)) + '</span>';
+  $('enemyHpDisplay').textContent = 'HP ' + Math.max(0, state.hp) + '/' + state.maxHp;
+  const done = Math.min(state.slotIdx, n);
+  $('progressDisplay').textContent = (c.final ? (atBoss() ? '' : 'さいごの 章　') : '第' + c.ch + '章　') +
+    (atBoss() ? c.boss.name + ' と たたかい中！' : '■'.repeat(done) + '□'.repeat(n - done) + ' ボスまで あと ' + (n - done) + 'たい');
+  if (state.tut) {
+    $('levelDisplay').textContent = 'れんしゅう';
+    $('progressDisplay').textContent = 'れんしゅう ' + (state.tut.i + 1) + '/' + TUT.length;
+  }
+}
+function appear() {
+  if (p() && p().mab && !state.tut) { mabWarn(); return 'まぼろしの ' + enemyNow().name + 'が あらわれた！'; }
+  return enemyNow().name + 'が　あらわれた！';
+}
+function warnTop(el) { const g = gameEl.getBoundingClientRect(), m = $('message').getBoundingClientRect(); el.style.top = Math.max(0, (m.top - g.top) / ZK()) + 'px'; }
+function mabWarn() {
+  const el = document.createElement('div'); el.className = 'boss-warn mab'; el.textContent = '✨ まぼろし ✨';
+  warnTop(el); gameEl.appendChild(el); setTimeout(() => el.remove(), 2000); flashScreen(); setTimeout(flashScreen, 200);
+}
+function enemyNow() { const c = chap(); return atBoss() ? c.boss : C.monsterOf(p() ? p().form : c.forms[0]); }
+function renderEnemy() {
+  const c = chap(), boss = atBoss() && !state.tut, e = state.tut ? { name: 'まと', sprite: '🎯' } : enemyNow();
+  monsterEl.textContent = e.sprite;
+  monsterEl.className = boss ? 'boss' : p() && p().mab && !state.tut ? 'mab' : '';
+  $('monsterName').textContent = e.name; $('monsterName').classList.toggle('long', [...e.name].length >= 6);   // 6文字 いじょうの 名前は 小さく（問題文に かからない）
+  gameEl.classList.toggle('boss-mid', boss && !c.final);
+  gameEl.classList.toggle('boss-final', boss && !!c.final);
+}
+function bossWarn(final) {
+  const el = document.createElement('div');
+  el.className = 'boss-warn' + (final ? ' final' : '');
+  el.textContent = final ? '⚠ BOSS ⚠' : '⚠ 中ボス ⚠';
+  warnTop(el); gameEl.appendChild(el); setTimeout(() => el.remove(), 2000);
+}
+const PUNC = t => t.replace(/。/g, '．').replace(/、/g, '，');   // 問題文は 教科書と おなじ「，」「．」
+function examLines(t) {   // 問題集の ことばは「条件」と「どうするか」の あいだで 改行
+  let i = -1;
+  for (const m of t.matchAll(/(?:に ついて|と する|を とる)[、。]/g)) i = m.index + m[0].length;
+  if (i < 0) { const j = t.slice(0, -1).lastIndexOf('。'); if (j >= 0) i = j + 1; }
+  return i > 0 && i < t.length ? [t.slice(0, i), t.slice(i)] : [t];
+}
+const NBOP = t => t.replace(/ ([＝＋−:]) /g, ' $1 ');
+function renderProblem() {
+  const q = p(), el = $('problemExpr');
+  $('problemLabel').textContent = q.label;
+  const wrapIt = q.exam || q.long;
+  if (wrapIt) el.innerHTML = (q.exam ? examLines(q.display) : q.display.split(/(?<=。)/).filter(x => x)).map(x => mathHTML(NBOP(PUNC(x)))).join('<br>');
+  else el.innerHTML = q.display.split(/(?<=。)/).filter(x => x).map(x => '<span class="nw">' + mathHTML(NBOP(PUNC(x))) + '</span>').join('<br>');
+  el.classList.toggle('exam', !!wrapIt);
+  el.classList.toggle('long', !wrapIt && q.display.length > 18);
+  fitProblem();
+}
+function fitProblem() {
+  const el = $('problemExpr');
+  el.style.fontSize = ''; $('problemLabel').style.cssText = '';
+  const km = () => { if (typeof keepMath === 'function') keepMath(el); };   // 文字の 大きさが 変わったら 式の 箱を 測り直す
+  const fitW = floor => el.querySelectorAll('.nw').forEach(nw => {
+    nw.style.fontSize = ''; nw.style.whiteSpace = '';
+    let size = parseFloat(getComputedStyle(nw).fontSize);
+    while (nw.scrollWidth > el.clientWidth && size > floor) { size -= 1; nw.style.fontSize = size + 'px'; }
+    if (nw.scrollWidth > el.clientWidth) nw.style.whiteSpace = 'normal';   // それでも 入らなければ 折り返す
+  });
+  fitW(17); km();   // 1行に 入らない ときは 17px まで 小さく して、それでも 入らなければ 折り返す（11-25 先生：問題の 文字を 大きく）
+  // 図が 小さく なりすぎる ときだけ、問題の 文字を 1px ずつ もどす（13px まで）。選択肢の 問題は 図が 小さめでも よい・図を タップする 問題は 図を 大きく 残す
+  const q = p(), need = q && q.options ? 130 : 200, GM = document.getElementById('game');   // 画面が 下へ はみ出す ときも もどす
+  let fs = parseFloat(getComputedStyle(el).fontSize);
+  while (wrap.offsetParent && (wrap.clientHeight < need || GM.scrollHeight > GM.clientHeight + 1) && fs > 13) { fs -= 1; el.style.fontSize = fs + 'px'; fitW(13); km(); }
+  if (wrap.offsetParent && (wrap.clientHeight < need || GM.scrollHeight > GM.clientHeight + 1)) $('problemLabel').style.cssText = 'font-size: 11px; margin-bottom: 3px;';   // それでも 足りない ときは 見出しも 小さく
+}
+function show(el, on) { el.classList.toggle('hidden', !on); }
+function renderMapBtn() { $('mapBtn').classList.toggle('hidden', !!state.tut || !(state.phase === 'play' || state.phase === 'next')); }
+function renderControls() {
+  renderMapBtn();
+  const q = p(), next = state.phase === 'next', hasOpt = !!q && !!q.options && !q.tap, n = hasOpt ? q.options.length : 0;
+  $('controls').classList.toggle('three', n === 3);
+  optBtns.forEach((b, i) => {
+    show(b, hasOpt && i < n);
+    if (!hasOpt || i >= n) return;
+    const t = q.options[i].text;
+    b.innerHTML = t.split('、').map(x => '<span class="nw">' + mathHTML(x) + '</span>').join('、');
+    b.dataset.text = t;
+    b.classList.toggle('on', state.opt === i && !state.reveal);
+    b.classList.toggle('right', state.reveal && q.options[i].correct);
+    b.classList.toggle('wrong', state.reveal && state.opt === i && !q.options[i].correct);
+  });
+  show($('decideBtn'), !next);
+  show($('nextBtn'), next);
+  $('decideBtn').disabled = !ready();
+  fitOpts();
+}
+// 選択肢の 文字が ボタンに 入りきらない ときは、文字を 小さく（13px まで）→ それでも 入らなければ 1列に して もう一度
+function fitOpts() {
+  const c = $('controls'), vis = optBtns.filter(b => !b.classList.contains('hidden'));
+  c.classList.remove('one'); optBtns.forEach(b => { b.style.fontSize = ''; });
+  if (!vis.length) return;
+  const over = () => vis.some(b => b.scrollWidth > b.clientWidth + 1);
+  const shrink = min => { let f = parseFloat(getComputedStyle(vis[0]).fontSize); while (over() && f > min) { f -= 1; vis.forEach(b => { b.style.fontSize = f + 'px'; }); } };
+  shrink(14);
+  if (over()) { vis.forEach(b => { b.style.fontSize = ''; }); c.classList.add('one'); shrink(8); }
+  if (over()) vis.forEach(b => b.querySelectorAll('.nw').forEach(nw => { nw.style.whiteSpace = 'normal'; }));
+}
+window.__fitOpts = fitOpts;
+function ready() { const q = p(); return !!q && state.phase === 'play' && state.opt >= 0; }
+function setMessage(text) { $('msgText').innerHTML = mathHTML(text); $('message').scrollTop = 0; }
+
+// ---------- 図を 描く（三角形。中身は しくみの figure）----------
+let DPR = 1, XF = null;
+function resizePlane() {
+  fitOpts();
+  if (p()) fitProblem();   // 図の 大きさを 決める 前に 問題の 文字を 決める（あとで 変えると 指の ヒントが ずれる）
+  const w = Math.floor(Math.min(wrap.clientWidth - 12, (wrap.clientHeight - 8) / C.FIG.ASPECT));
+  const W = Math.max(100, w), H = Math.round(W * C.FIG.ASPECT);
+  DPR = Math.min((window.devicePixelRatio || 1) * ZK(), 4);   // 文字 大 でも 図が ぼやけない
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  draw();
+  placeBtnHint();
+  { const GM = document.getElementById('game'); if (p() && GM.scrollHeight > GM.clientHeight + 1) fitProblem(); }   // 図を 置いたら 下へ はみ出した ときは、もう一度 文字を 決める
+}
+const COLS = { w: '#fff', cy: '#7fe8ff', sub: 'rgba(255,255,255,0.6)', mk: '#ff9f43', pt: '#ffd84a', ok: '#4dff88', or: '#ff9f43', bl: '#6f9dff', oo: '#ff6b6b', vx: '#ff9f43', pk: '#ff5abe',
+  sh1: 'rgba(255,159,67,0.26)', sh2: 'rgba(111,157,255,0.30)', shg: 'rgba(77,255,136,0.22)' };
+const ORDER = ['poly', 'circ', 'seg', 'tick', 'right', 'ang', 'bow', 'dot', 'num', 'lab'];
+function textAt(ctx, d, s, x, y, col, size, bold = true) {
+  ctx.font = (bold ? 'bold ' : '') + (size * d) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4 * d; ctx.strokeStyle = '#000a18'; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y);
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+const same = (a, b) => Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
+function onSeg(p_, a, b) { const ab = [b[0] - a[0], b[1] - a[1]], l2 = ab[0] * ab[0] + ab[1] * ab[1], t = ((p_[0] - a[0]) * ab[0] + (p_[1] - a[1]) * ab[1]) / l2; if (t <= 1e-6 || t >= 1 - 1e-6) return false; return Math.hypot(a[0] + ab[0] * t - p_[0], a[1] + ab[1] * t - p_[1]) < 1e-7; }
+// 図を 描く：たても 横も 同じ 縮尺。円と 外の 点が ぜんぶ 入る 大きさ
+function drawSpec(ctx, W, H, d, spec, showAns, small) {
+  ctx.fillStyle = '#000a18'; ctx.fillRect(0, 0, W, H);
+  const items = spec.ask.filter(it => !(showAns && it.hide)).concat(showAns ? spec.ans : []);
+  const xs = spec.tri.map(t => t[0]), ys = spec.tri.map(t => t[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  let hw = 1e-6, hh = 1e-6;
+  const inc = q => { hw = Math.max(hw, Math.abs(q[0] - cx)); hh = Math.max(hh, Math.abs(q[1] - cy)); };
+  spec.ask.concat(spec.ans).forEach(it => { if (it.k === 'right' || it.k === 'ang') return; ['a', 'b', 'p', 'o'].forEach(k => { if (it[k]) inc(it[k]); }); if (it.ps) it.ps.forEach(inc); });   // 直角・角の 印の 向きの 点は 入れない
+  const mx = (small ? 14 : 28) * d, my = (small ? 13 : 24) * d;
+  const s = Math.min((W - 2 * mx) / (2 * hw), (H - 2 * my) / (2 * hh));
+  const X = q => [W / 2 + (q[0] - cx) * s, H / 2 - (q[1] - cy) * s];
+  if (!small) XF = { X, d, s };   // タップの 判定に 使う
+  if (!small) {   // テスト用：縮尺（たて ＝ 横）と 図の 点の 範囲
+    const pts = []; spec.ask.concat(spec.ans).forEach(it => { if (it.k === 'right' || it.k === 'ang') return; ['a', 'b', 'p', 'o'].forEach(k => { if (it[k]) pts.push(X(it[k])); }); if (it.ps) it.ps.forEach(q => pts.push(X(q))); });
+    window.__figScale = [s, s]; window.__figBox = { W, H, x0: Math.min(...pts.map(q => q[0])), x1: Math.max(...pts.map(q => q[0])), y0: Math.min(...pts.map(q => q[1])), y1: Math.max(...pts.map(q => q[1])) };
+  }
+  const fs = small ? 0.75 : 1;
+  const tri = spec.tri.map(X), tc = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3];
+  const line = (a, b, col, w, dash) => { ctx.strokeStyle = col; ctx.lineWidth = w * d * fs; ctx.setLineDash(dash ? [5 * d, 4 * d] : []); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); };
+  ctx.lineCap = 'round';
+  ORDER.forEach(kind => items.filter(it => it.k === kind).forEach(it => {
+    const col = COLS[it.c] || it.c;
+    if (kind === 'poly') { ctx.fillStyle = col; ctx.beginPath(); it.ps.map(X).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill(); }
+    if (kind === 'circ') { const o = X(it.o); ctx.strokeStyle = col; ctx.lineWidth = 1.8 * d * fs; ctx.setLineDash(it.d ? [6 * d, 4 * d] : []); ctx.beginPath(); ctx.arc(o[0], o[1], it.r * s, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+    if (kind === 'seg') line(X(it.a), X(it.b), col, it.w, it.d);
+    if (kind === 'tick') {
+      const a = X(it.a), b = X(it.b), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], nv = [-u[1], u[0]];
+      const dir = [u[0] * 0.5 + nv[0] * 0.866, u[1] * 0.5 + nv[1] * 0.866], L = 6 * d * fs;
+      for (let i = 0; i < it.n; i++) { const o = (i - (it.n - 1) / 2) * 4.5 * d * fs, c0 = [m[0] + u[0] * o, m[1] + u[1] * o]; line([c0[0] - dir[0] * L, c0[1] - dir[1] * L], [c0[0] + dir[0] * L, c0[1] + dir[1] * L], col, 1.8, false); }
+    }
+    if (kind === 'right') {
+      const v = X(it.v), un = q => { const w = X(q), l = Math.hypot(w[0] - v[0], w[1] - v[1]) || 1; return [(w[0] - v[0]) / l * 9 * d * fs, (w[1] - v[1]) / l * 9 * d * fs]; }, a = un(it.a), b = un(it.b);
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5 * d; ctx.beginPath(); ctx.moveTo(v[0] + a[0], v[1] + a[1]); ctx.lineTo(v[0] + a[0] + b[0], v[1] + a[1] + b[1]); ctx.lineTo(v[0] + b[0], v[1] + b[1]); ctx.stroke();
+    }
+    if (kind === 'ang') {
+      const v = X(it.v), a = X(it.a), b = X(it.b), a1 = Math.atan2(a[1] - v[1], a[0] - v[0]), a2 = Math.atan2(b[1] - v[1], b[0] - v[0]);
+      let dd = a2 - a1; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd <= -Math.PI) dd += 2 * Math.PI;
+      const r = it.r * d * fs;
+      if (it.fill) { ctx.fillStyle = 'rgba(255,216,74,0.55)'; ctx.beginPath(); ctx.moveTo(v[0], v[1]); ctx.arc(v[0], v[1], r, a1, a1 + dd, dd < 0); ctx.closePath(); ctx.fill(); }   // 問題の 角（タップの 問題）は きいろで ぬる
+      if (it.s === '?') { ctx.fillStyle = 'rgba(255,159,67,0.45)'; ctx.beginPath(); ctx.moveTo(v[0], v[1]); ctx.arc(v[0], v[1], r, a1, a1 + dd, dd < 0); ctx.closePath(); ctx.fill(); }   // 問題の 角は 色で ぬる（「？」の 文字は 答えさせる ほうの イメージ なので 書かない。11-03 先生）
+      ctx.strokeStyle = col; ctx.lineWidth = 1.6 * d; ctx.beginPath(); ctx.arc(v[0], v[1], r, a1, a1 + dd, dd < 0); ctx.stroke();
+      if (it.s && it.s !== '?') { const am = a1 + dd / 2, rr = Math.min(72 * d * fs, Math.max(r + 14 * d * fs, 11 * d * fs / Math.max(0.05, Math.sin(Math.abs(dd) / 2))));   /* 角が 小さい ときは 印を 外へ（となりの 印と 重ならない） */ textAt(ctx, d, it.s, v[0] + Math.cos(am) * rr, v[1] + Math.sin(am) * rr, col, 16 * fs); }   // 角度の 数字は 判断の 材料 → 大きく（11-17 先生「数字 小さい」）
+    }
+    if (kind === 'bow') {   // P から 遠い ほうの 点までの 長さ：弓の 形の 線と、その 外がわに 数
+      const a = X(it.a), b = X(it.b), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      let nv = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      const aw = it.away ? X(it.away) : tc;
+      if ((m[0] - aw[0]) * nv[0] + (m[1] - aw[1]) * nv[1] < 0) nv = [-nv[0], -nv[1]];
+      const hh = (small ? 26 : 50) * d * fs;
+      ctx.strokeStyle = col; ctx.lineWidth = 1.7 * d * fs; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(m[0] + nv[0] * hh, m[1] + nv[1] * hh, b[0], b[1]); ctx.stroke();
+      if (it.s) textAt(ctx, d, it.s, m[0] + nv[0] * (hh / 2 + 11 * d * fs), m[1] + nv[1] * (hh / 2 + 11 * d * fs), col, 14 * fs);
+    }
+    if (kind === 'dot') { const q = X(it.p); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q[0], q[1], it.r * d * fs, 0, Math.PI * 2); ctx.fill(); }
+    if (kind === 'num') {
+      const a = X(it.a), b = X(it.b), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      let nv = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      const aw = it.away ? X(it.away) : tc;
+      if ((m[0] - aw[0]) * nv[0] + (m[1] - aw[1]) * nv[1] < 0) nv = [-nv[0], -nv[1]];
+      textAt(ctx, d, it.s, m[0] + nv[0] * 13 * d * fs, m[1] + nv[1] * 13 * d * fs, col, 14 * fs);
+    }
+    if (kind === 'lab') {   // 文字は 線が ない いちばん 広い すきまの 向きに
+      const dirs = [];
+      items.filter(o => o.k === 'seg').forEach(o => {
+        if (same(o.a, it.p)) dirs.push(o.b); else if (same(o.b, it.p)) dirs.push(o.a); else if (onSeg(it.p, o.a, o.b)) { dirs.push(o.a); dirs.push(o.b); }
+      });
+      const q = X(it.p);
+      let ang = Math.atan2(q[1] - tc[1], q[0] - tc[0]);
+      if (dirs.length) {
+        const as = dirs.map(w => { const t = X(w); return Math.atan2(t[1] - q[1], t[0] - q[0]); }).sort((x, y) => x - y);
+        const out = ang;   // すきまが 同じ くらいなら 三角形の 外がわへ
+        let best = -1;
+        as.forEach((x, i) => { const y = i + 1 < as.length ? as[i + 1] : as[0] + 2 * Math.PI, g = y - x, mdl = x + g / 2, sc = g * (1 + 0.25 * Math.cos(mdl - out)); if (sc > best) { best = sc; ang = mdl; } });
+      }
+      const rr = (small ? 10 : 14) * d;
+      textAt(ctx, d, it.s, q[0] + Math.cos(ang) * rr, q[1] + Math.sin(ang) * rr, col, (small ? 11 : 15));
+    }
+  }));
+  ctx.lineCap = 'butt';
+}
+function draw() {
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#000a18'; ctx.fillRect(0, 0, W, H);
+  const q = p();
+  if (!q) return;
+  drawSpec(ctx, W, H, DPR, q.fig, state.reveal, false);
+  if (q.tap && XF) drawCands(ctx, q);
+}
+// タップの 候補（角の 扇・線分）。えらんだ ものは ピンク、答えの あとは みどり（ただしい）・赤（えらんだ まちがい）
+function candGeo(q, mk) {
+  const P = q.fig.pts, X = XF.X, d = XF.d;
+  if (mk.s) { const a = X(P[mk.s[0]]), b = X(P[mk.s[1]]); return { seg: [a, b], c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }
+  const v = X(P[mk.v]), a = X(P[mk.a]), b = X(P[mk.b]), a1 = Math.atan2(a[1] - v[1], a[0] - v[0]), a2 = Math.atan2(b[1] - v[1], b[0] - v[0]);
+  let dd = a2 - a1; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd <= -Math.PI) dd += 2 * Math.PI;
+  const r = 24 * d, am = a1 + dd / 2;
+  return { v, a1, dd, r, c: [v[0] + Math.cos(am) * r * 0.62, v[1] + Math.sin(am) * r * 0.62] };
+}
+function drawCands(ctx, q) {
+  const d = XF.d;
+  q.options.forEach((o, i) => {
+    const g = candGeo(q, o.mark), on = state.opt === i;
+    let fill = 'rgba(255,255,255,0.16)', line = 'rgba(255,255,255,0.75)';
+    if (on && !state.reveal) { fill = 'rgba(255,90,190,0.6)'; line = '#ff5abe'; }
+    if (state.reveal && o.correct) { fill = 'rgba(77,255,136,0.55)'; line = '#4dff88'; }
+    if (state.reveal && on && !o.correct) { fill = 'rgba(255,70,70,0.55)'; line = '#ff4646'; }
+    if (g.seg) {
+      ctx.lineCap = 'round'; ctx.strokeStyle = fill.replace(/[\d.]+\)$/, '0.9)'); ctx.lineWidth = (on || state.reveal && o.correct ? 9 : 7) * d;
+      ctx.beginPath(); ctx.moveTo(g.seg[0][0], g.seg[0][1]); ctx.lineTo(g.seg[1][0], g.seg[1][1]); ctx.stroke(); ctx.lineCap = 'butt';
+      return;
+    }
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(g.v[0], g.v[1]); ctx.arc(g.v[0], g.v[1], g.r, g.a1, g.a1 + g.dd, g.dd < 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = line; ctx.lineWidth = 1.8 * d; ctx.beginPath(); ctx.arc(g.v[0], g.v[1], g.r, g.a1, g.a1 + g.dd, g.dd < 0); ctx.stroke();
+  });
+}
+window.__candCenter = i => { const q = p(); if (!q || !q.tap || !XF) return null; const g = candGeo(q, q.options[i].mark), r = canvas.getBoundingClientRect(), k = r.width / canvas.width; return [r.left + g.c[0] * k, r.top + g.c[1] * k]; };   // テスト用：候補の まんなか（画面の 座標）
+// タップ：いちばん 近い 候補（角は 扇の まんなか、線分は まんなか への 近さ）
+function nearestCand(e) {
+  const q = p(); if (!XF || !q || !q.tap) return -1;
+  const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * (canvas.width / r.width), y = (e.clientY - r.top) * (canvas.height / r.height);
+  let best = -1, bd = 44 * XF.d;
+  q.options.forEach((o, i) => {
+    const g = candGeo(q, o.mark);
+    let dd;
+    if (g.seg) { const [a, b] = g.seg, vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0.15, Math.min(0.85, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy))); dd = Math.hypot(a[0] + vx * t - x, a[1] + vy * t - y); }
+    else dd = Math.hypot(g.c[0] - x, g.c[1] - y);
+    if (dd < bd) { bd = dd; best = i; }
+  });
+  return best;
+}
+canvas.addEventListener('click', e => {
+  const q = p();
+  if (state.phase !== 'play' || !q || !q.tap) return;
+  const i = nearestCand(e); if (i < 0) return;
+  if (state.tut) return;
+  state.opt = i; draw(); renderControls();
+  setMessage(q.options[i].text + ' を えらんだ。よければ「けってい」');
+});
+// 約束の 画面の 小さい 図
+function drawDefFigs() {
+  [['defI', { mode: 'iEq', t: [3, 4, 2, 6], rot: 200, lab: 'std' }], ['defO', { mode: 'oEq', t: [3, 8, 4, 6], k: 1.12, rot: 180, flip: 1 }]].forEach(([id, q]) => {
+    const cv = $(id), d = 2; cv.width = 240; cv.height = 200;
+    const sp = C.makeQ(Object.assign({ f: q.mode }, q)).fig;
+    drawSpec(cv.getContext('2d'), cv.width, cv.height, d, sp, true, true);
+  });
+}
+
+// ---------- 演出 ----------
+function flashScreen() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+function monsterAnim(cls) { monsterEl.classList.remove('hit', 'miss-dmg'); void monsterEl.offsetWidth; monsterEl.classList.add(cls); }
+// 文字 大（#game に zoom）の ときは、測った 位置（画面の px）と 置く 位置（ゲームの 中の px）の 割合が ちがう。その 割合（11-20）
+function ZK() { const g = document.getElementById('game'); const k = g.getBoundingClientRect().width / (g.offsetWidth || 1); return k > 0.2 ? k : 1; }   // function に して、上の ほうで 呼んでも 使える
+function showDamage(text, color) {
+  const el = document.createElement('div');
+  el.className = 'dmg-float'; el.textContent = text; el.style.color = color;
+  el.style.textShadow = '2px 2px 0 #000, 0 0 8px ' + color;
+  const r = monsterEl.getBoundingClientRect(), g = gameEl.getBoundingClientRect();
+  el.style.left = ((r.left - g.left + r.width / 2) / ZK() - 16) + 'px'; el.style.top = (r.top - g.top) / ZK() + 'px';
+  gameEl.appendChild(el); setTimeout(() => el.remove(), 1000);
+}
+const HOME = ['すごい！', 'その とおり！', 'ナイス！', 'さすが！', 'みきわめた！', 'かんぺき！', 'いいね！'];
+function showMaru(text, gold) {
+  const el = document.createElement('div'); el.className = 'maru' + (gold ? ' gold' : '');
+  const s = document.createElement('span'); s.textContent = text || HOME[Math.floor(Math.random() * HOME.length)]; el.appendChild(s);
+  gameEl.appendChild(el); setTimeout(() => el.remove(), 1150);
+}
+function showLevelUp() { const el = document.createElement('div'); el.className = 'level-up'; el.textContent = 'LEVEL UP!'; gameEl.appendChild(el); setTimeout(() => el.remove(), 1800); }
+
+// ---------- 進行 ----------
+function hint() { return 'えらんで けってい'; }
+function resetInput() { state.opt = -1; state.reveal = false; }
+function newProblem() {
+  if (state.slotIdx >= state.slots.length) {   // ボスは HP が のこる かぎり 出す
+    const c = chap(), lv = c.final ? 1 + Math.floor(rng() * C.FINAL_HP) : c.lv;
+    state.slots.push({ lv, boss: true });
+  }
+  state.problem = C.makeProblem(state.slots[state.slotIdx], state.ctx, rng);
+  resetInput(); state.stepFail = null;
+  state.phase = 'play';
+  state.shownAt = performance.now();
+  renderEnemy(); renderProblem(); renderControls(); renderStatus(); draw();
+}
+function submit() {
+  const q = p();
+  if (state.phase !== 'play' || !q) return;
+  if (state.tut) { tutDecide(); return; }
+  if (!ready()) { setMessage(hint()); return; }
+  const ans = { opt: state.opt }, ok = C.judge(q, ans), cls = ok ? null : C.classify(q, ans);
+  if (q.steps && q.stepIdx === 0) { stepOne(ok, cls); return; }   // 連れ問の ①
+  if (q.steps && state.stepFail) { afterStepFail(ok); return; }   // ① を まちがえた あとの ②
+  const ev = C.record(state.ctx, q, ok, cls, Math.round(performance.now() - state.shownAt));
+  if (ok) onCorrect(ev); else onWrong(cls);
+}
+// 連れ問：① が せいかいなら そのまま ② へ（② でも 問題文は のこす）。① を まちがえたら ライフを 1つ へらし、ただしい ① を 見せて ② へ
+function goStep2(msg) {
+  C.useStep(p(), 1); resetInput();
+  state.phase = 'play'; renderProblem(); renderControls(); draw(); setMessage(msg + '\n' + hint());
+}
+function stepOne(ok, cls) {
+  const q = p();
+  state.reveal = true;
+  if (ok) {
+    state.phase = 'busy'; draw(); renderControls(); flashScreen(); showMaru('① せいかい！');
+    setMessage('① せいかい！　' + q.reason[0] + '\nつぎは ②');
+    setTimeout(() => goStep2('① せいかい！　つぎは ②'), 900);
+    return;
+  }
+  // ① を まちがえたら そこで 止める（② へ 進まない）：ふつうの まちがいと 同じく 理由を 見せて、にた 問題へ（11-16 先生「間違えたら、止まって欲しい」）
+  C.record(state.ctx, q, false, cls, Math.round(performance.now() - state.shownAt), state.hintUsed);
+  onWrong(cls);
+}
+function afterStepFail(ok) {   // ① を まちがえた 問題は ② が できても たおせない（もう一度）
+  const q = p(), cls = ok ? state.stepFail : C.classify(q, { opt: state.opt });
+  C.record(state.ctx, q, false, state.stepFail, Math.round(performance.now() - state.shownAt));
+  state.phase = 'next'; state.reveal = true;
+  draw(); renderControls(); renderStatus();
+  setMessage((ok ? ['② は せいかい！', ...q.reason, 'でも ① を まちがえたので、もう一度'] : ['ざんねん！　' + C.describe(q, cls), ...q.reason]).join('\n'));
+  if (ok) { flashScreen(); showMaru('② せいかい！'); }   // ① を まちがえても ② が できたら まるで ほめる（11-10 先生）
+  state.onNext = () => { newProblem(); setMessage('もういちど！\n' + hint()); };
+}
+// せいかい：みどりの 印と 理由を 見せて「つぎへ」で すすむ（まったり）
+function onCorrect(ev) {
+  const c = chap(), boss = atBoss(), e = enemyNow(), q = p();
+  state.combo = (state.combo || 0) + 1;
+  const hit = C.damage(q, heroLV(), ev, rng, state.combo);
+  state.reveal = true; state.hp -= hit.d;
+  let hold = false, stay = false;
+  if (c.final && !loadProg().done && state.hp <= 0 && state.slotIdx < C.FINAL_HP - 1) { state.hp = 1; hold = true; }   // さいごの 章は 1周目だけ、すべての 章を 出しきるまで たおれない
+  if (!boss && q.target && q.target.lv && state.ctx.weak[q.lv]) { state.hp = Math.max(state.hp, 1); stay = true; }   // ザコは 苦手を こくふく するまで たおれない
+  flashScreen(); if (hit.crit) setTimeout(flashScreen, 180);
+  monsterAnim('hit'); showDamage('-' + hit.d, hit.crit ? '#ff9900' : '#ffff00');
+  showMaru(hit.crit ? 'かいしん！' : (state.combo || 0) >= 3 ? state.combo + ' れんぞく！' : '', hit.crit);
+  const lines = ['せいかい！　' + e.name + 'に　' + hit.d + ' の ダメージ！'];
+  if (hit.crit) lines.unshift('かいしんの いちげき！');
+  lines.push(...q.reason.filter(r => !r.startsWith('この 問題は')));
+  if (q.target && q.target.lv) lines.push('（にがての もんだいに せいかい ＋1）');
+  if (C.comboBonus(state.combo) > 0) lines.push('れんぞく せいかい ×' + state.combo + '（＋' + C.comboBonus(state.combo) + '）');
+  ev.mastered.forEach(t => lines.push('◎ ' + C.masterText(t) + ' こくふく！'));
+  if (ev.mastered.length) zkEvent({ type: 'master', id: q.form }, lines);
+  if (hold) lines.push(e.name + '「まだ たおれぬ！」');
+  if (stay) lines.push(e.name + '「にがてを こくふく するまで たおれぬ！」');
+  if (state.hp <= 0) zkEvent(boss ? { type: 'boss', id: bossId(), noMiss: !state.bossMiss } : q.mab ? { type: 'boss', id: q.form, noMiss: !state.mabMiss } : { type: 'kill', id: q.form }, lines);
+  state.phase = 'next';
+  draw(); renderControls(); renderStatus();
+  setMessage(lines.join('\n'));
+  state.onNext = () => {
+    if (!stay) state.slotIdx += 1;
+    if (state.hp > 0) { newProblem(); setMessage((stay ? 'もう 1もん！' : 'のこり HP ' + state.hp + '！') + '\n' + hint()); return; }
+    state.phase = 'busy'; renderControls();
+    monsterEl.classList.add('dying');
+    setMessage(e.name + 'を　たおした！');
+    renderStatus();
+    setTimeout(afterDefeat, 1100);
+  };
+}
+function afterDefeat() {
+  const c = chap(), L = heroLV();
+  monsterEl.classList.remove('dying');
+  if (c.final || state.slotIdx > nNormal()) { chapterClear(); return; }
+  state.lives = MAX_LIVES;
+  if (state.slotIdx === nNormal()) {   // 中ボス
+    state.hp = state.maxHp = C.midHP(L); state.bossMiss = false;
+    newProblem(); bossWarn(false);
+    setMessage('中ボス ' + c.boss.name + 'が あらわれた！\nここからは 問題集の ことばで 出るぞ！\n' + hint());
+    return;
+  }
+  state.hp = state.maxHp = C.zakoHP(L);
+  newProblem();
+  setMessage(appear() + '\n' + hint());
+}
+// ---------- ★の きろく（1つの 章を 続けて あそんで ★3。ぜんぶの 章が ★3 で さいごの 章が ひらく）----------
+const MAX_STAR = 3;
+const NORM = C.NORM_CH.map(c => c.ch);
+let memProg = null;
+function newProg() { return { stars: {}, gained: 0, done: false, v: C.DATA_V }; }
+function loadProg() {
+  try {
+    const raw = localStorage.getItem(PROG_KEY);
+    if (raw) { const pr = JSON.parse(raw); if (!(pr.v >= C.DATA_V)) { const m = C.migrateProg(pr); saveProg(m); return m; } return pr; }
+  } catch (e) { /* 読めなければ メモリの きろく */ }
+  return memProg || newProg();
+}
+function saveProg(pr) { pr.v = C.DATA_V; memProg = pr; try { localStorage.setItem(PROG_KEY, JSON.stringify(pr)); } catch (e) { /* 保存できなくても その回は 遊べる */ } }
+const heroLV = () => 1 + loadProg().gained;
+const attack = L => L + 1;
+const starsOf = (pr, ch) => Math.min(MAX_STAR, pr.stars[ch] || 0);
+const allStar = pr => NORM.every(k => starsOf(pr, k) >= MAX_STAR);
+const starTotal = pr => NORM.reduce((s, k) => s + starsOf(pr, k), 0);
+function starStr(n) { n = Math.min(n, MAX_STAR); return '<span class="stars">' + '★'.repeat(n) + '<span class="dim">' + '☆'.repeat(MAX_STAR - n) + '</span></span>'; }
+function showMap() {
+  const pr = loadProg(), L = heroLV(), zk = loadZk(), k = C.zukanCount(zk);
+  const items = C.CHAPTERS.map(c => {
+    if (c.locked) return '<button class="chap locked" disabled>🔒 ' + c.title + '<span class="unit">じゅんび中</span></button>';
+    if (c.final) {
+      if (!allStar(pr)) return '<button class="chap locked" disabled>🔒 さいごの 章<span class="unit">第1〜' + NORM.length + '章を ★3 に すると ひらく（★ ' + starTotal(pr) + '/' + NORM.length * MAX_STAR + '）</span></button>';
+      return '<button class="chap" data-ch="' + c.ch + '">' + (pr.done ? '👑 ' : '▶ ') + c.title + '<span class="unit">ボス ' + c.boss.name + '（問題集の ことばで ' + C.FINAL_HP + 'つの 章）</span></button>';
+    }
+    const n = starsOf(pr, c.ch);
+    return '<button class="chap" data-ch="' + c.ch + '">' + (n >= MAX_STAR ? '✅ ' : '▶ ') + c.title + starStr(n) + '<span class="unit">ザコ 2体 → 中ボス ' + c.boss.name + '</span></button>';
+  }).join('') + (pr.done ? '<button class="chap reset" id="resetBtn2">🔄 さいしょから あそぶ</button>' : '');
+  $('mapLV').textContent = 'ゆうしゃ LV ' + L + '　こうげき力 ' + attack(L) + '　★ ' + starTotal(pr) + '/' + NORM.length * MAX_STAR;
+  $('zukanBtn').textContent = '📖 モンスターずかん ' + k.got + '/' + k.all;
+  $('mapComp').textContent = compText(zk); $('mapComp').classList.toggle('hidden', !compText(zk));
+  $('chapterList').innerHTML = items;
+  $('chapterList').querySelectorAll('.chap[data-ch]').forEach(b => b.addEventListener('click', () => { $('mapScreen').classList.add('hidden'); state.ctx = C.newContext(); startChapter(+b.dataset.ch); }));
+  if (pr.done) $('resetBtn2').addEventListener('click', () => $('resetScreen').classList.remove('hidden'));
+  $('mapScreen').classList.remove('hidden');
+  state.phase = 'idle';
+}
+function openDef(btn) { $('defClose').textContent = btn; $('defScreen').classList.remove('hidden'); $('defScreen').scrollTop = 0; drawDefFigs(); }
+function startChapter(ch) {
+  state.ch = ch;
+  const c = chap(), pr0 = loadProg(), n = starsOf(pr0, ch);
+  state.slots = C.makeSlots(ch, rng, { play: n < MAX_STAR ? n : undefined });   // ★0 → 1回め、★1 → 2回め、★2 → 3回め（まぼろし）。★3 の あとは どれか
+  state.nZako = state.slots.filter(s => !s.boss).length; state.mabMiss = false;
+  state.slotIdx = 0; state.combo = 0; state.bossMiss = false;
+  state.hp = state.maxHp = c.final ? C.finalHP(heroLV()) : C.zakoHP(heroLV());
+  state.lives = MAX_LIVES;
+  monsterEl.classList.remove('dying');
+  newProblem();
+  if (c.final) bossWarn(true);
+  if (c.intro && n === 0 && starTotal(pr0) === 0) openDef('▶ たたかう');   // はじめて の とき だけ 約束の 画面
+  setMessage((c.final ? c.boss.name + 'が あらわれた！\nここからは 問題集の ことばで 出るぞ！' : c.title + '\n' + appear()) + '\n' + hint());
+}
+function showZukan() {
+  const zk = loadZk(), k = C.zukanCount(zk);
+  let html = '', last = 0;
+  C.MONSTERS.slice().sort((a, b) => a.ch - b.ch || (a.boss ? 2 : a.mab ? 1 : 0) - (b.boss ? 2 : b.mab ? 1 : 0)).forEach(m => {
+    if (m.ch !== last) { html += '<div class="zch">' + C.CHAPTERS[m.ch - 1].title + '</div>'; last = m.ch; }
+    const v = zk[m.id] || 0, mz = m.mab ? ' mabz' : '';
+    if (!v) { html += '<div class="zi lock' + mz + '" data-id="' + m.id + '"><span class="mk">・</span><span class="sp">？</span><span class="nm">？？？' + (m.mab ? '（★3 の 回に あらわれる）' : '') + '</span><span class="tip">' + (m.mab ? 'まぼろしの モンスター' : m.boss ? 'まだ たおして いない ボス' : 'まだ たおして いない') + '</span></div>'; return; }
+    html += '<div class="zi ' + (v >= 2 ? 'master' : 'got') + mz + '" data-id="' + m.id + '"><span class="mk">' + (v >= 2 ? '◎' : '○') + '</span><span class="sp">' + m.sprite + '</span><span class="nm">' + (m.mab ? 'まぼろしの ' : '') + m.name + (m.boss ? '（ボス）' : '') + '</span><span class="tip">' + mathHTML(m.tip) + '</span></div>';
+  });
+  $('zukanList').innerHTML = html;
+  $('zukanCount').textContent = 'たおした ' + k.got + '/' + k.all + '　◎ ' + k.mas + '/' + k.all + '　まぼろし ' + k.mabGot + '/' + k.mabAll;
+  $('zukanComp').textContent = compText(zk); $('zukanComp').classList.toggle('hidden', !compText(zk));
+  $('mapScreen').classList.add('hidden'); $('zukanScreen').classList.remove('hidden'); $('zukanScreen').scrollTop = 0;
+}
+function chapterClear() {
+  gameEl.classList.remove('boss-mid', 'boss-final');
+  const c = chap(), pr = loadProg(), before = heroLV();
+  state.phase = 'idle';
+  const lines = [];
+  if (!c.final) {
+    const was = allStar(pr), n0 = starsOf(pr, c.ch);
+    if (n0 < MAX_STAR) {
+      pr.stars[c.ch] = n0 + 1; pr.gained += 1;
+      lines.push('★ ' + (n0 + 1) + '/' + MAX_STAR + ' ゲット！');
+      lines.push('LEVEL UP！　LV ' + before + ' → ' + (before + 1) + '　こうげき力 ' + attack(before) + ' → ' + attack(before + 1));
+      showLevelUp();
+    } else lines.push('（この 章は もう ★3。ほかの 章で ★を あつめよう）');
+    if (!was && allStar(pr)) lines.push('第1〜' + NORM.length + '章が ★3！　さいごの 章が ひらいた！');
+    else if (!allStar(pr)) lines.push('★ ぜんぶで ' + starTotal(pr) + '/' + NORM.length * MAX_STAR);
+  } else {
+    pr.done = true;
+    lines.push('GAME CLEAR!　同じ 直線の 2つを 掛け、P から はかりし者よ、その ちえに えいこう あれ。');
+  }
+  const k = C.zukanCount(loadZk());
+  lines.push('📖 ずかん ' + k.got + '/' + k.all + (compText(loadZk()) ? '　' + compText(loadZk()) : ''));
+  saveProg(pr);
+  $('clearHero').textContent = c.boss.sprite;
+  $('clearTitle').textContent = c.boss.name + 'を たおした！';
+  $('clearText').textContent = lines.join('\n');
+  $('resetBtn1').classList.toggle('hidden', !c.final);
+  $('againBtn').classList.toggle('hidden', !!c.final);
+  $('againBtn').textContent = starsOf(pr, c.ch) < MAX_STAR ? '🔁 もう一回（★' + (starsOf(pr, c.ch) + 1) + ' へ）' : '🔁 もう一回';
+  $('clearScreen').classList.remove('hidden');
+}
+function resetAll() {
+  memProg = newProg(); memZk = { _v: C.DATA_V };
+  try { [PROG_KEY, ZK_KEY, TUT_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) { /* 消せなくても その回は 最初から */ }
+  ['resetScreen', 'clearScreen', 'mapScreen'].forEach(id => $(id).classList.add('hidden'));
+  state.ctx = C.newContext(); state.phase = 'idle';
+  renderTitleComp();
+  $('titleScreen').classList.remove('hidden');
+}
+function onWrong(cls) {
+  const q = p();
+  state.combo = 0;
+  if (atBoss()) state.bossMiss = true;
+  if (q.mab) state.mabMiss = true;
+  state.lives -= 1; state.phase = 'next'; state.reveal = true;
+  draw(); renderControls(); renderStatus();
+  monsterAnim('miss-dmg'); showDamage('MISS', '#ff4444');
+  setMessage(['ざんねん！　' + C.describe(q, cls)].concat(q.fig.ans.length ? ['ただしい 長さは みどり'] : [], q.reason).join('\n'));
+  state.onNext = state.lives <= 0
+    ? () => { state.phase = 'idle'; $('gameOverScreen').classList.remove('hidden'); }
+    : () => { newProblem(); setMessage((p().target.lv ? 'にた もんだいで たしかめよう！' : 'もういちど！') + '\n' + hint()); };
+}
+function next() { if (state.phase !== 'next' || !state.onNext) return; const cb = state.onNext; state.onNext = null; cb(); }
+
+// ---------- チュートリアル（まちがえられない）----------
+const TUT = [
+  { prm: { mode: 'iEq', f: 'iEq', t: [3, 4, 2, 6], rot: 200, lab: 'std' },
+    msg: '【れんしゅう 1/3】2つの 弦が 点 P で 交わる。同じ 直線の 上の 2つを 掛ける。光って いる「PA × PB ＝ PC × PD」を おそう',
+    wrongOpt: 'PA と PB は 同じ 弦 AB の 上、PC と PD は 同じ 弦 CD の 上。光って いる ボタンを おしてね' },
+  { prm: { mode: 'iLen', f: 'iLen', t: [2, 6, 3, 4], rot: 200, lab: 'std', unk: 3 },
+    msg: '【れんしゅう 2/3】PA × PB ＝ PC × PD に 数を 入れる。2 × 6 ＝ 3 × PD → PD ＝ {12|3} ＝ 4',
+    wrongOpt: '2 × 6 ＝ 3 × PD → PD ＝ 4。光って いる ボタンを おしてね' },
+  { prm: { mode: 'oPB', f: 'oPB', t: [3, 8, 4, 6], k: 1.12, rot: 180, flip: 1 },
+    msg: '【れんしゅう 3/3】P が 円の 外部の ときも、長さは P から はかる。PB は P から B まで → PB ＝ PA ＋ AB ＝ 3 ＋ 5',
+    wrongOpt: 'PB ＝ PA ＋ AB ＝ 3 ＋ 5 ＝ 8。光って いる ボタンを おしてね' },
+];
+function tutDone() { try { return localStorage.getItem(TUT_KEY) === '1'; } catch (e) { return false; } }
+let pulseId = null;
+function pulse(id) {
+  pulseId = id;
+  ['decideBtn'].concat(optBtns.map((b, i) => 'opt' + i)).forEach(b => {
+    const el = b.startsWith('opt') ? optBtns[+b[3]] : $(b);
+    el.classList.toggle('pulse', b === id);
+  });
+  $('btnHint').classList.toggle('hidden', !id);
+  placeBtnHint();
+}
+function placeBtnHint() {
+  if (!pulseId) return;
+  const el = pulseId.startsWith('opt') ? optBtns[+pulseId[3]] : $(pulseId);
+  const b = el.getBoundingClientRect(), g = gameEl.getBoundingClientRect();
+  $('btnHint').style.left = (b.left - g.left + b.width * 0.84) / ZK() + 'px';
+  $('btnHint').style.top = ((b.top - g.top) / ZK() + 26) + 'px';
+}
+function startTutorial() {
+  state.tut = { i: 0, step: 'opt' };
+  state.ch = 1; state.slotIdx = 0; state.hp = 1; state.lives = MAX_LIVES;
+  $('skipTut').classList.remove('hidden');
+  tutProblem();
+}
+function tutProblem() {
+  const t = TUT[state.tut.i];
+  state.problem = C.build(JSON.parse(JSON.stringify(t.prm)), Math.random);
+  state.problem.target = { lv: false };
+  resetInput();
+  state.phase = 'play';
+  renderEnemy(); renderProblem(); renderControls(); renderStatus();
+  setMessage(t.msg);
+  state.tut.step = 'opt'; pulse('opt' + p().options.findIndex(o => o.correct));
+  draw();
+}
+function tutOpt(i) {
+  const q = p();
+  if (state.tut.step !== 'opt') return;
+  if (!q.options[i].correct) { setMessage(TUT[state.tut.i].wrongOpt); return; }
+  state.opt = i; state.tut.step = 'decide';
+  renderControls(); setMessage('さいごに「けってい」を おそう'); pulse('decideBtn'); draw();
+}
+function tutDecide() {
+  if (state.tut.step !== 'decide') return;
+  const last = state.tut.i === TUT.length - 1;
+  pulse(null);
+  state.reveal = true; state.phase = 'next';
+  renderControls(); draw(); flashScreen(); monsterAnim('hit'); showMaru();
+  setMessage('せいかい！\n' + p().reason.join('\n') + '\n' + (last ? 'これで れんしゅうは おしまい' : 'つぎの れんしゅうへ'));
+  state.onNext = last ? () => { state.phase = 'idle'; $('tutDoneScreen').classList.remove('hidden'); } : () => { state.tut.i += 1; tutProblem(); };
+}
+function endTutorial() {
+  pulse(null);
+  state.tut = null;
+  $('skipTut').classList.add('hidden');
+  try { localStorage.setItem(TUT_KEY, '1'); } catch (e) { /* 保存できなくても 遊べる */ }
+  showMap();
+}
+
+// ---------- 操作 ----------
+optBtns.forEach((b, i) => b.addEventListener('click', () => {
+  if (state.phase !== 'play') return;
+  if (state.tut) { tutOpt(i); return; }
+  state.opt = i; renderControls();
+}));
+$('decideBtn').addEventListener('click', submit);
+$('againBtn').addEventListener('click', () => { $('clearScreen').classList.add('hidden'); state.ctx = C.newContext(); startChapter(state.ch); });
+$('ruleBtn').addEventListener('click', () => $('ruleScreen').classList.remove('hidden'));
+$('ruleClose').addEventListener('click', () => $('ruleScreen').classList.add('hidden'));
+$('ruleDef').addEventListener('click', () => { $('ruleScreen').classList.add('hidden'); openDef('▶ もどる'); });
+$('defClose').addEventListener('click', () => $('defScreen').classList.add('hidden'));
+$('nextBtn').addEventListener('click', next);
+$('startBtn').addEventListener('click', () => {
+  $('titleScreen').classList.add('hidden');
+  state.ctx = C.newContext();
+  if (tutDone()) showMap(); else startTutorial();
+});
+$('howBtn').addEventListener('click', () => { $('titleScreen').classList.add('hidden'); startTutorial(); });
+$('skipTut').addEventListener('click', () => { if (state.tut) endTutorial(); });
+$('goBtn').addEventListener('click', () => { $('tutDoneScreen').classList.add('hidden'); endTutorial(); });
+$('retryBtn').addEventListener('click', () => { $('gameOverScreen').classList.add('hidden'); startChapter(state.ch); });
+$('toMapBtn').addEventListener('click', () => { $('gameOverScreen').classList.add('hidden'); gameEl.classList.remove('boss-mid', 'boss-final'); showMap(); });
+$('clearBtn').addEventListener('click', () => { $('clearScreen').classList.add('hidden'); showMap(); });
+$('resetBtn1').addEventListener('click', () => $('resetScreen').classList.remove('hidden'));
+$('resetYes').addEventListener('click', resetAll);
+$('resetNo').addEventListener('click', () => $('resetScreen').classList.add('hidden'));
+$('zukanBtn').addEventListener('click', showZukan);
+$('zukanClose').addEventListener('click', () => { $('zukanScreen').classList.add('hidden'); showMap(); });
+$('mapBtn').addEventListener('click', () => { if (!state.tut && (state.phase === 'play' || state.phase === 'next')) $('quitScreen').classList.remove('hidden'); });
+$('quitNo').addEventListener('click', () => $('quitScreen').classList.add('hidden'));
+$('quitYes').addEventListener('click', () => {
+  $('quitScreen').classList.add('hidden');
+  gameEl.classList.remove('boss-mid', 'boss-final');
+  state.phase = 'idle'; state.onNext = null; renderMapBtn();
+  showMap();
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (!$('resetScreen').classList.contains('hidden') || !$('mapScreen').classList.contains('hidden') || !$('quitScreen').classList.contains('hidden')) return;
+  const overlayBtn = { defScreen: 'defClose', ruleScreen: 'ruleClose', zukanScreen: 'zukanClose', titleScreen: 'startBtn', tutDoneScreen: 'goBtn', clearScreen: 'clearBtn', gameOverScreen: 'retryBtn' };
+  for (const id in overlayBtn) if (!$(id).classList.contains('hidden')) { $(overlayBtn[id]).click(); return; }
+  if (state.phase === 'next') next();
+  else if (state.phase === 'play' && e.key === 'Enter') submit();
+});
+
+new ResizeObserver(resizePlane).observe(wrap);
+{ const ro2 = new ResizeObserver(() => { const GM = document.getElementById('game'); if (p() && GM.scrollHeight > GM.clientHeight + 1) resizePlane(); });   // メッセージや ボタンが 大きく なって 下へ はみ出した ときも、問題の 文字を 決め直す（11-25）
+  ro2.observe($('message')); ro2.observe($('controls')); }
+renderTitleComp(); renderStatus(); renderControls();
+})();
+</script>
+<script>
+// モンスターの 名前が 名前の らんに 入らない ときは 小さく（問題文に かからない。11-04 先生）
+(() => {
+  const el = document.getElementById('monsterName'); if (!el) return;
+  let busy = false;
+  const fit = () => {
+    if (busy) return; busy = true;
+    el.style.fontSize = ''; el.style.letterSpacing = '';
+    if (el.scrollWidth > el.clientWidth + 0.5) el.style.letterSpacing = '0';
+    let f = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 0.5 && f > 6) { f -= 0.5; el.style.fontSize = f + 'px'; }
+    busy = false;
+  };
+  new MutationObserver(fit).observe(el, { childList: true, characterData: true, subtree: true });
+  window.addEventListener('resize', fit); fit();
+})();
+</script>
+<script>
+// 文字 大／小。大 は #game に zoom を かけ、たて・よこは 割り戻して 画面に ちょうど 入れる（vh は 使わず px で 入れる）
+(() => {
+  const KEY = 'mt-moji', g = document.getElementById('game');
+  let big = false, busy = false;
+  try { big = localStorage.getItem(KEY) === 'big'; } catch (e) {}
+  const apply = () => {
+    if (busy) return; busy = true;
+    const W = innerWidth, H = innerHeight;
+    if (!big) { g.style.zoom = ''; g.style.width = ''; g.style.maxWidth = ''; g.style.height = ''; g.style.maxHeight = ''; }
+    else {
+      const z = W >= 600 ? Math.max(1.1, Math.min(1.6, H / 680, W / 480)) : (H >= 640 ? 1.15 : 1);   // たての みじかい スマホは 大きく しない（下が はみ出す）
+      g.style.zoom = z; g.style.maxWidth = 'none'; g.style.maxHeight = 'none';
+      g.style.width = Math.min(480, W / z) + 'px'; g.style.height = (H / z) + 'px';
+    }
+    g.classList.toggle('moji-big', big && W >= 600);   // 選択肢を さらに 大きく するのは 広い 画面だけ（スマホは 下が はみ出す）
+    g.classList.toggle('moji-on', big && (W >= 600 || H >= 640));   // 問題の 文字を さらに 大きく（たての みじかい スマホは しない）
+    document.querySelectorAll('.moji-btn').forEach(b => b.classList.toggle('on', (b.dataset.v === 'big') === big));
+    window.dispatchEvent(new Event('resize'));
+    busy = false;
+  };
+  document.querySelectorAll('.moji-btn').forEach(b => b.addEventListener('click', () => {
+    big = b.dataset.v === 'big';
+    try { localStorage.setItem(KEY, big ? 'big' : 'small'); } catch (e) {}
+    apply();
+  }));
+  window.addEventListener('resize', apply);
+  apply();
+})();
+</script>
+</body>
+</html>
