@@ -655,6 +655,15 @@ function lenOpts(right, wrongs) {   // 長さの 選択肢（同じ 値は 1つ�
   return L;
 }
 const eqOpts = list => list.map(([text, t]) => o(text, t ? [t] : []));
+// 数を 入れた 式の 選択肢：cands ＝ [式, 種類, 左辺の 値, 右辺の 値]。たまたま 成り立つ はずれ・同じ 式は 外す
+function eqNOpts(right, cands) {
+  const seen = [right], L = [[right]];
+  cands.forEach(([t, ty, l, r]) => { if (L.length < 4 && Math.abs(l - r) > 1e-9 && !seen.includes(t)) { seen.push(t); L.push([t, ty]); } });
+  return eqOpts(L);
+}
+// 連れ問 ②：掛けた 値を 問題文に 出して、わり算 だけを させる（頭の 中で 2手 以上は させない。2026-12-05 先生）
+const solveX = (n, s, right, nx) => ({ opts: lenOpts(right, [[n, 'vNoDiv'], [n - s, 'vSub'], [n + s, 'vSub']]), short: ['▼ ② x の 値は？', n + ' ＝ ' + s + ' × x。② ' + nx + ' ＝ x ＝ ？'],
+  tail: nx + ' ＝ x と すると ' + n + ' ＝ ' + s + ' × x で ある。② x の 値を 求めよ。', reason: ['両辺を ' + s + ' で わる', 'x ＝ {' + n + '|' + s + '} ＝ ' + right], hint: '両辺を ' + s + ' で わって、x ＝ の 形に する' });
 
 // ---------- 問題（形ごと）：fig・options・文・理由・確かめ用 ----------
 const IN_FORMS = ['iEq', 'iEqC', 'iEqN', 'iEqT', 'iEqR', 'iLen', 'iLenX', 'iLenW', 'iDia', 'iMid'];
@@ -783,6 +792,8 @@ function makeQ(q) {
   if (q.mode[0] === 't') return makeT(q);
   const m = q.mode, f = figBase();
   let pts = {}, opts, short, exam, reason, hint, check, more = [];
+  const hideLast = () => { f.ask[f.ask.length - 1].hide = true; };   // ② で 答えを 出したら「x」は 消す
+  const useS = (S, head) => { opts = S.opts; short = S.short; exam = head + S.tail; reason = S.reason; hint = S.hint; };
   if (IN_FORMS.includes(m)) {
     // ---------- 第1・2章 P が 円の 内部 ----------
     const DIA = m === 'iDia', g = DIA ? cfgDia(q.r, q.k, q.phi, q.rot) : m === 'iLenX' ? cfgInE(q.t, q.e, q.rot) : cfgIn(q.t, q.rot), T4 = DIA ? g.t : q.t, [a, b, c, d] = T4;
@@ -827,41 +838,45 @@ function makeQ(q) {
       hint = '弦 AB と 弦 CD だけを 指で なぞる';
       check = { eq: true, len };
     }
-    if (m === 'iLenX') {   // 余分な 数（AC の 長さも 書いて ある）
-      const e = q.e;
+    if (m === 'iLenX') {   // 余分な 数（AC の 長さも 書いて ある）。連れ問：① 式 → ② x の 値
+      const e = q.e, n = a * b;
       f.seg(pts.A, pts.C, 'w', 1.4); f.seg(pts.B, pts.D, 'w', 1.4);
       f.seg(g.P, pts.D, 'pt', 4.5);
       ['A', 'B', 'C'].forEach(n => numOf(n, String(len[n]))); f.num(pts.A, pts.C, String(e), 'cy', g.P);
+      numOf('D', 'x', 'pt'); if (q.st2 === 2) hideLast();
       labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
-      opts = lenOpts(d, [[a * b / e, 'extra'], [e, 'extra'], [a + b - c, 'sum'], [a * b, 'noDiv'], [a * c / b, 'cross'], [Math.abs(a * b - c), 'subR']]);
-      const given = 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '、AC ＝ ' + e;
-      short = ['▼ PD の 長さは？', 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '。AC ＝ ' + e + '。PD ＝ ？'];
-      exam = scene + 'さらに 線分 AC、BD を ひいた。' + given + ' の とき、PD の 長さを 求めよ。';
-      reason = ['方べきの 定理：' + EQ + '（AC ＝ ' + e + ' は 使わない）', a + ' × ' + b + ' ＝ ' + c + ' × PD → PD ＝ {' + a * b + '|' + c + '} ＝ ' + d];
-      hint = 'P から はかった 長さ だけを 選んで、式を 作る（' + EQ + '）';
-      check = { len, x: 'D', val: d, ac: e };
-      numOf('D', String(d), 'ok', f.ans);
+      const given = 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '、AC ＝ ' + e, head = scene + 'さらに 線分 AC、BD を ひいた。' + given + ' の とき、';
+      if (q.st2 !== 2) {
+        const right = a + ' × ' + b + ' ＝ ' + c + ' × x';
+        opts = eqNOpts(right, [[a + ' × ' + b + ' ＝ ' + e + ' × x', 'extra', n, e * d], [a + ' × ' + e + ' ＝ ' + c + ' × x', 'extra', a * e, c * d], [a + ' ＋ ' + b + ' ＝ ' + c + ' ＋ x', 'sum', a + b, c + d], [a + ' × ' + c + ' ＝ ' + b + ' × x', 'cross', a * c, b * d], [a + ' × ' + b + ' ＝ ' + c + ' ＋ x', 'sum', n, c + d]]);
+        short = ['▼ ① まず 成り立つ 式は？', 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '。AC ＝ ' + e + '。PD ＝ x を 求めたい。① まず 成り立つ 式は？'];
+        exam = head + 'PD ＝ x を 求めたい。① まず 成り立つ 式を 選べ。';
+        reason = ['方べきの 定理：' + EQ + '（AC ＝ ' + e + ' は 使わない）', '数を 入れると ' + right];
+        hint = 'P から はかった 長さ だけを 選んで、式を 作る';
+        check = { eqN: true, len, x: 'D', ac: e };
+      } else {
+        useS(solveX(n, c, d, 'PD'), head);
+        check = { len, x: 'D', val: d, ac: e };
+        numOf('D', String(d), 'ok', f.ans);
+      }
     }
-    if (m === 'iLenW') {   // 連れ問：弦の 全体 AB と PA → ① PB ＝ AB − PA → ② PD
-      const ab = a + b, given = 'AB ＝ ' + ab + '、PA ＝ ' + a + '、PC ＝ ' + c;
+    if (m === 'iLenW') {   // 連れ問：弦の 全体 AB と PA → ① a × (AB − a) ＝ c × x → ② x の 値
+      const ab = a + b, n = a * b, given = 'AB ＝ ' + ab + '、PA ＝ ' + a + '、PC ＝ ' + c, head = scene + given + ' の とき、';
       const far = c >= d ? pts.C : pts.D, near = c >= d ? pts.D : pts.C;   // 弓の 線は、もう 1本の 弦が 長く のびて いる がわ（広い がわ）に かく
       f.num(add(g.P, mul(sub(pts.A, g.P), 0.45)), pts.A, String(a), 'cy', far); numOf('C', String(c));   // PA の 数は 弓の 線と 反対の がわ
+      f.seg(g.P, pts.D, 'pt', 4.5); f.bow(pts.A, pts.B, String(ab), 'cy', near);
+      numOf('D', 'x', 'pt'); if (q.st2 === 2) hideLast();
       if (q.st2 !== 2) {
-        f.seg(g.P, pts.B, 'pt', 4.5); f.bow(pts.A, pts.B, String(ab), 'cy', near);
-        opts = lenOpts(b, [[ab, 'wAB'], [ab + a, 'wAdd'], [a * ab, 'wTimes']]);
-        short = ['▼ ① まず PB の 長さは？', given + '。PD を 求めたい。① まず PB ＝ ？'];
-        exam = scene + given + ' の とき、PD の 長さを 求めたい。① まず PB の 長さを 求めよ。';
-        reason = ['PB は 弦 AB から PA を 引いた 残り → PB ＝ AB − PA ＝ ' + ab + ' − ' + a + ' ＝ ' + b];
-        hint = '掛ける 長さは P から はかる。先に PB を 作る';
-        check = { len, x: 'B', val: b };
+        const pb = '(' + ab + ' − ' + a + ')', right = a + ' × ' + pb + ' ＝ ' + c + ' × x';
+        opts = eqNOpts(right, [[a + ' × ' + ab + ' ＝ ' + c + ' × x', 'wMul', a * ab, c * d], [a + ' × (' + ab + ' ＋ ' + a + ') ＝ ' + c + ' × x', 'wAdd', a * (ab + a), c * d], [a + ' ＋ ' + pb + ' ＝ ' + c + ' ＋ x', 'sum', a + b, c + d], [a + ' × ' + c + ' ＝ ' + pb + ' × x', 'cross', a * c, b * d]]);
+        short = ['▼ ① まず 成り立つ 式は？', given + '。PD ＝ x を 求めたい。① まず 成り立つ 式は？'];
+        exam = head + 'PD ＝ x を 求めたい。① まず 成り立つ 式を 選べ。';
+        reason = ['長さは P から はかる：PB ＝ AB − PA ＝ ' + ab + ' − ' + a, EQ + ' に 入れると ' + right];
+        hint = '掛ける 長さは P から はかる。先に P から B までの 長さを 作る';
+        check = { eqN: true, len, x: 'D' };
         numOf('B', String(b), 'ok', f.ans);
       } else {
-        f.seg(g.P, pts.D, 'pt', 4.5); numOf('B', String(b));
-        opts = lenOpts(d, [[a * ab / c, 'wMul'], [a + b - c, 'sum'], [a * b, 'noDiv'], [a * c / b, 'cross'], [Math.abs(a * b - c), 'subR']]);
-        short = ['▼ ② PD の 長さは？', 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '。② PD ＝ ？'];
-        exam = scene + given + ' の とき、PB ＝ ' + b + ' で ある。② PD の 長さを 求めよ。';
-        reason = ['方べきの 定理：' + EQ + '（AB では なく PB ＝ ' + b + ' を 使う）', a + ' × ' + b + ' ＝ ' + c + ' × PD → PD ＝ {' + a * b + '|' + c + '} ＝ ' + d];
-        hint = '同じ 直線の 上の 2つを 掛けて、式を 作る（' + EQ + '）';
+        useS(solveX(n, c, d, 'PD'), head);
         check = { len, x: 'D', val: d };
         numOf('D', String(d), 'ok', f.ans);
       }
@@ -919,33 +934,51 @@ function makeQ(q) {
       hint = 'まず PA × PB ＝ PC × PD を 書いて から、PD ＝ の 形に する';
       check = { eqR: true, len };
     }
-    if (m === 'iLen') {
-      const x = N[q.unk], { mate, ot } = others(x), u = len[ot[0]], v = len[ot[1]], s = len[mate], right = len[x];
+    if (m === 'iLen') {   // 連れ問：① 式 → ② x の 値
+      const x = N[q.unk], { mate, ot } = others(x), u = len[ot[0]], v = len[ot[1]], s = len[mate], right = len[x], n = u * v;
       f.seg(g.P, pts[x], 'pt', 4.5);
-      N.filter(n => n !== x).forEach(n => numOf(n, String(len[n])));
+      N.filter(nn => nn !== x).forEach(nn => numOf(nn, String(len[nn])));
+      numOf(x, 'x', 'pt'); if (q.st2 === 2) hideLast();
       labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
-      opts = lenOpts(right, [[u + v - s, 'sum'], [u * v, 'noDiv'], [u * s / v, 'cross'], [v * s / u, 'cross'], [Math.abs(u * v - s), 'subR']]);
-      const given = ['A', 'B', 'C', 'D'].filter(n => n !== x).map(n => 'P' + n + ' ＝ ' + len[n]).join('、');
-      short = ['▼ P' + x + ' の 長さは？', given + '。P' + x + ' ＝ ？'];
-      exam = scene + given + ' の とき、P' + x + ' の 長さを 求めよ。';
-      const L = 'P' + ot[0] + ' × P' + ot[1], Rr = 'P' + mate + ' × P' + x;
-      reason = ['方べきの 定理：' + EQ, u + ' × ' + v + ' ＝ ' + s + ' × P' + x + ' → P' + x + ' ＝ {' + u * v + '|' + s + '} ＝ ' + right];
-      hint = '同じ 直線の 上の 2つを 掛けて、式を 作る（' + L + ' ＝ ' + Rr + '）';
-      check = { len, x, val: right };
-      numOf(x, String(right), 'ok', f.ans);
+      const given = ['A', 'B', 'C', 'D'].filter(nn => nn !== x).map(nn => 'P' + nn + ' ＝ ' + len[nn]).join('、'), head = scene + given + ' の とき、';
+      if (q.st2 !== 2) {
+        const eqn = u + ' × ' + v + ' ＝ ' + s + ' × x';
+        opts = eqNOpts(eqn, [[u + ' × ' + s + ' ＝ ' + v + ' × x', 'cross', u * s, v * right], [u + ' ＋ ' + v + ' ＝ ' + s + ' ＋ x', 'sum', u + v, s + right], [v + ' × ' + s + ' ＝ ' + u + ' × x', 'cross', v * s, u * right], [u + ' × ' + v + ' ＝ ' + s + ' ＋ x', 'sum', n, s + right], [u + ' ＋ ' + v + ' ＝ ' + s + ' × x', 'sum', u + v, s * right]]);
+        short = ['▼ ① まず 成り立つ 式は？', given + '。P' + x + ' ＝ x を 求めたい。① まず 成り立つ 式は？'];
+        exam = head + 'P' + x + ' ＝ x を 求めたい。① まず 成り立つ 式を 選べ。';
+        reason = ['同じ 直線の 上の 2つを 掛ける：' + EQ, '数を 入れると ' + eqn];
+        hint = '図で、P から 同じ 直線の 上に ある 2点を 組に する';
+        check = { eqN: true, len, x };
+      } else {
+        useS(solveX(n, s, right, 'P' + x), head);
+        check = { len, x, val: right };
+        numOf(x, String(right), 'ok', f.ans);
+      }
     }
-    if (m === 'iMid') {   // まぼろし：P が 弦 CD の 中点 → PC ＝ PD
+    if (m === 'iMid') {   // まぼろし（連れ問）：P が 弦 CD の 中点 → ① a × b ＝ x² → ② x の 値
+      const n = a * b, head = scene + '点 P は 弦 CD の 中点で、PA ＝ ' + a + '、PB ＝ ' + b + ' の とき、';
       f.seg(g.P, pts.C, 'pt', 4.5);
       numOf('A', String(a)); numOf('B', String(b));
+      numOf('C', 'x', 'pt'); if (q.st2 === 2) hideLast();
       f.ask.push({ k: 'tick', a: g.P, b: pts.C, n: 2, c: 'cy' }); f.ask.push({ k: 'tick', a: g.P, b: pts.D, n: 2, c: 'cy' });
       labAll(f, pts, ['A', 'B', 'C', 'D', 'P']);
-      opts = lenOpts(c, [[a * b, 'noRoot'], [a * b / 2, 'half'], [(a + b) / 2, 'sum'], [Math.abs(b - a), 'sum']]);
-      short = ['▼ PC の 長さは？', 'P は 弦 CD の 中点。PA ＝ ' + a + '、PB ＝ ' + b + '。PC ＝ ？'];
-      exam = scene + '点 P は 弦 CD の 中点で、PA ＝ ' + a + '、PB ＝ ' + b + ' の とき、PC の 長さを 求めよ。';
-      reason = ['P は CD の 中点 → PC ＝ PD', 'PA × PB ＝ PC × PD ＝ PC² → PC² ＝ ' + a + ' × ' + b + ' ＝ ' + a * b + ' → PC ＝ ' + c];
-      hint = '中点 だから PC ＝ PD。PC × PD を PC² と 書く';
-      check = { len, x: 'C', val: c, mid: true };
-      numOf('C', String(c), 'ok', f.ans); numOf('D', String(c), 'ok', f.ans);
+      if (q.st2 !== 2) {
+        const right = a + ' × ' + b + ' ＝ x²';
+        opts = eqNOpts(right, [[a + ' × ' + b + ' ＝ x', 'mSq', n, c], [a + ' × ' + b + ' ＝ 2 × x', 'mTwice', n, 2 * c], [a + ' ＋ ' + b + ' ＝ x²', 'sum', a + b, n], [a + ' ＋ ' + b + ' ＝ 2 × x', 'sum', a + b, 2 * c]]);
+        short = ['▼ ① まず 成り立つ 式は？', 'P は 弦 CD の 中点。PA ＝ ' + a + '、PB ＝ ' + b + '。PC ＝ x を 求めたい。① まず 成り立つ 式は？'];
+        exam = head + 'PC ＝ x を 求めたい。① まず 成り立つ 式を 選べ。';
+        reason = ['P は CD の 中点 → PC ＝ PD ＝ x', 'PA × PB ＝ PC × PD に 入れると ' + a + ' × ' + b + ' ＝ x × x ＝ x²'];
+        hint = '中点 だから PC ＝ PD。PC × PD を x × x と 書く';
+        check = { eqN: true, len, x: 'C', mid: true };
+      } else {
+        opts = lenOpts(c, [[n, 'noRoot'], [n / 2, 'half']]);
+        short = ['▼ ② x の 値は？', 'x² ＝ ' + n + '。② PC ＝ x ＝ ？'];
+        exam = head + 'PC ＝ x と すると x² ＝ ' + n + ' で ある。② x の 値を 求めよ。';
+        reason = ['x は、2乗して ' + n + ' に なる 正の 数', c + ' × ' + c + ' ＝ ' + n + ' → x ＝ ' + c];
+        hint = '2乗して ' + n + ' に なる 数を 見つける';
+        check = { len, x: 'C', val: c, mid: true };
+        numOf('C', String(c), 'ok', f.ans); numOf('D', String(c), 'ok', f.ans);
+      }
     }
   } else {
     // ---------- 第3・4章 P が 円の 外部（P、A、B と P、C、D が この 順に ならぶ）----------
@@ -1002,37 +1035,43 @@ function makeQ(q) {
       hint = 'AB、CD の ままでは 掛けない。先に P から はかった 長さに する';
       bow('B', String(b), 'ok', f.ans);
     }
-    if (m === 'oLenP') {   // PB も P から はかった 長さで 出す
+    if (m === 'oLenP') {   // PB も P から はかった 長さで 出す。連れ問：① 式 → ② x の 値
+      const n = a * b, given = 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c, head = scene + given + ' の とき、';
       f.seg(g.P, g.D, 'pt', 4.5);
       f.num(g.P, g.A, String(a), 'cy', out1); bow('B', String(b)); f.num(g.P, g.C, String(c), 'cy', out2);
       names();
-      opts = lenOpts(d, [[a + b - c, 'sum'], [a * b, 'noDiv'], [a * c / b, 'cross'], [b * c / a, 'cross'], [Math.abs(a * b - c), 'subR']]);
-      short = ['▼ PD の 長さは？', 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '。PD ＝ ？'];
-      exam = scene + 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + ' の とき、PD の 長さを 求めよ。';
-      reason = ['方べきの 定理：' + EQ, a + ' × ' + b + ' ＝ ' + c + ' × PD → PD ＝ {' + a * b + '|' + c + '} ＝ ' + d];
-      hint = '同じ 直線の 上の 2つを 掛けて、式を 作る（' + EQ + '）';
-      check = { len, x: 'D', val: d, out: true };
-      bow('D', String(d), 'ok', f.ans);
-    }
-    if (m === 'oLenA') {   // 連れ問：① PB ＝ PA ＋ AB → ② PD
-      f.num(g.P, g.A, String(a), 'cy', out1); f.num(g.A, g.B, String(ab), 'cy', out1); f.num(g.P, g.C, String(c), 'cy', out2);
-      const given = 'PA ＝ ' + a + '、AB ＝ ' + ab + '、PC ＝ ' + c;
+      bow('D', 'x', 'pt'); if (q.st2 === 2) hideLast();
       if (q.st2 !== 2) {
-        f.seg(g.P, g.B, 'pt', 4.5);
-        opts = lenOpts(b, [[ab, 'ab'], [Math.abs(ab - a), 'subAB'], [a * ab, 'mulAB']]);
-        short = ['▼ ① まず PB の 長さは？', given + '。PD を 求めたい。① まず PB ＝ ？'];
-        exam = scene + given + ' の とき、PD の 長さを 求めたい。① まず PB の 長さを 求めよ。';
-        reason = ['PB は P から B まで → PB ＝ PA ＋ AB ＝ ' + a + ' ＋ ' + ab + ' ＝ ' + b];
-        hint = '掛ける 長さは P から はかる。先に PB を 作る';
-        check = { len, x: 'B', val: b, out: true };
+        const right = a + ' × ' + b + ' ＝ ' + c + ' × x';
+        opts = eqNOpts(right, [[a + ' × ' + c + ' ＝ ' + b + ' × x', 'cross', a * c, b * d], [a + ' ＋ ' + b + ' ＝ ' + c + ' ＋ x', 'sum', a + b, c + d], [a + ' × x ＝ ' + b + ' × ' + c, 'cross', a * d, b * c], [a + ' × ' + b + ' ＝ ' + c + ' ＋ x', 'sum', n, c + d]]);
+        short = ['▼ ① まず 成り立つ 式は？', given + '。PD ＝ x を 求めたい。① まず 成り立つ 式は？'];
+        exam = head + 'PD ＝ x を 求めたい。① まず 成り立つ 式を 選べ。';
+        reason = ['方べきの 定理：' + EQ, '数を 入れると ' + right];
+        hint = '図で、P から 同じ 直線の 上に ある 2点を 組に する';
+        check = { eqN: true, len, x: 'D', out: true };
+      } else {
+        useS(solveX(n, c, d, 'PD'), head);
+        check = { len, x: 'D', val: d, out: true };
+        bow('D', String(d), 'ok', f.ans);
+      }
+    }
+    if (m === 'oLenA') {   // 連れ問：① a × (a ＋ AB) ＝ c × x → ② x の 値
+      f.num(g.P, g.A, String(a), 'cy', out1); f.num(g.A, g.B, String(ab), 'cy', out1); f.num(g.P, g.C, String(c), 'cy', out2);
+      const n = a * b, given = 'PA ＝ ' + a + '、AB ＝ ' + ab + '、PC ＝ ' + c, head = scene + given + ' の とき、';
+      f.seg(g.P, g.D, 'pt', 4.5);
+      if (q.st2 !== 2) {
+        bow('D', 'x', 'pt');
+        const pb = '(' + a + ' ＋ ' + ab + ')', right = a + ' × ' + pb + ' ＝ ' + c + ' × x';
+        opts = eqNOpts(right, [[a + ' × ' + ab + ' ＝ ' + c + ' × x', 'fromP', a * ab, c * d], [a + ' ＋ ' + pb + ' ＝ ' + c + ' ＋ x', 'sum', a + b, c + d], [a + ' × ' + c + ' ＝ ' + pb + ' × x', 'cross', a * c, b * d], [a + ' × ' + pb + ' ＝ ' + c + ' ＋ x', 'sum', n, c + d]]);
+        short = ['▼ ① まず 成り立つ 式は？', given + '。PD ＝ x を 求めたい。① まず 成り立つ 式は？'];
+        exam = head + 'PD ＝ x を 求めたい。① まず 成り立つ 式を 選べ。';
+        reason = ['長さは P から はかる：PB ＝ PA ＋ AB ＝ ' + a + ' ＋ ' + ab, EQ + ' に 入れると ' + right];
+        hint = 'AB の ままでは 掛けない。先に P から B までの 長さを 作る';
+        check = { eqN: true, len, x: 'D', out: true };
         bow('B', String(b), 'ok', f.ans);
       } else {
-        f.seg(g.P, g.D, 'pt', 4.5); bow('B', String(b));
-        opts = lenOpts(d, [[a * ab / c, 'fromP'], [a + b - c, 'sum'], [a * b, 'noDiv'], [a * c / b, 'cross'], [Math.abs(a * b - c), 'subR']]);
-        short = ['▼ ② PD の 長さは？', 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c + '。② PD ＝ ？'];
-        exam = scene + given + ' の とき、PB ＝ ' + b + ' で ある。② PD の 長さを 求めよ。';
-        reason = ['方べきの 定理：' + EQ + '（AB では なく PB ＝ ' + b + ' を 使う）', a + ' × ' + b + ' ＝ ' + c + ' × PD → PD ＝ {' + a * b + '|' + c + '} ＝ ' + d];
-        hint = '同じ 直線の 上の 2つを 掛けて、式を 作る（' + EQ + '）';
+        bow('B', String(b)); bow('D', 'x', 'pt'); hideLast();
+        useS(solveX(n, c, d, 'PD'), head);
         check = { len, x: 'D', val: d, out: true };
         bow('D', String(d), 'ok', f.ans);
       }
@@ -1042,14 +1081,14 @@ function makeQ(q) {
       f.num(g.P, g.A, String(a), 'cy', out1); bow('B', String(b)); f.num(g.P, g.C, String(c), 'cy', out2);
       const given = 'PA ＝ ' + a + '、PB ＝ ' + b + '、PC ＝ ' + c;
       if (q.st2 !== 2) {
-        f.seg(g.P, g.D, 'pt', 4.5);
-        opts = lenOpts(d, [[a + b - c, 'sum'], [a * b, 'noDiv'], [a * c / b, 'cross'], [b * c / a, 'cross'], [Math.abs(a * b - c), 'subR']]);
-        short = ['▼ ① まず PD の 長さは？', given + '。CD を 求めたい。① まず PD ＝ ？'];
-        exam = scene + given + ' の とき、CD の 長さを 求めたい。① まず PD の 長さを 求めよ。';
-        reason = ['方べきの 定理：' + EQ, a + ' × ' + b + ' ＝ ' + c + ' × PD → PD ＝ {' + a * b + '|' + c + '} ＝ ' + d];
-        hint = '方べきの 定理で 出るのは P からの 長さ。先に PD の 式を 作る';
-        check = { len, x: 'D', val: d, out: true };
-        bow('D', String(d), 'ok', f.ans);
+        f.seg(g.P, g.D, 'pt', 4.5); bow('D', 'x', 'pt');
+        const right = a + ' × ' + b + ' ＝ ' + c + ' × x';
+        opts = eqNOpts(right, [[a + ' × ' + c + ' ＝ ' + b + ' × x', 'cross', a * c, b * d], [a + ' ＋ ' + b + ' ＝ ' + c + ' ＋ x', 'sum', a + b, c + d], [a + ' × x ＝ ' + b + ' × ' + c, 'cross', a * d, b * c], [a + ' × ' + b + ' ＝ ' + c + ' ＋ x', 'sum', a * b, c + d]]);
+        short = ['▼ ① まず 成り立つ 式は？', given + '。CD を 求めたい。PD ＝ x と すると、① まず 成り立つ 式は？'];
+        exam = scene + given + ' の とき、CD の 長さを 求めたい。PD ＝ x と して、① まず 成り立つ 式を 選べ。';
+        reason = ['方べきの 定理で 出るのは、P から はかった PD', EQ + ' に 数を 入れると ' + right];
+        hint = '方べきの 定理で 出るのは P からの 長さ。先に PD ＝ x の 式を 作る';
+        check = { eqN: true, len, x: 'D', out: true };
       } else {
         f.seg(g.C, g.D, 'pt', 4.5); bow('D', String(d));
         opts = lenOpts(cd, [[d, 'noSub'], [d + c, 'addCD'], [c, 'pcOnly']]);
@@ -1076,7 +1115,7 @@ const CHAPTERS = [
   { ch: 1, lv: 1, title: '第1章 円の 内部の 点（式）', forms: ['iEq', 'iEqC', 'iEqN', 'iEqT'], plays: [['iEq', 'iEq'], ['iEqC', 'iEqN'], ['iEqT', 'MAB']], noFirst: ['iEqC', 'iEqN', 'iEqT'], intro: true,
     mab: { form: 'iEqR', name: 'ワリザン', sprite: '➗', tip: 'PA × PB ＝ PC × PD の 両辺を PC で わると PD ＝ {PA × PB|PC}' }, boss: { name: 'ナイブオウ', sprite: '🏯' } },
   { ch: 2, lv: 2, title: '第2章 円の 内部の 点（長さ）', forms: ['iLen', 'iLenX', 'iLenW', 'iDia'], plays: [['iLen', 'iLen'], ['iLenX', 'iLenW'], ['iDia', 'MAB']], noFirst: ['iLenX', 'iLenW', 'iDia'],   // 2回めから 図が 複雑に なる（11-29 先生）
-    mab: { form: 'iMid', name: 'マンナカ', sprite: '⚖️', tip: 'P が 弦 CD の 中点なら PC ＝ PD → PA × PB ＝ PC²' }, boss: { name: 'ゲンオウ', sprite: '🏰' } },
+    mab: { form: 'iMid', name: 'マンナカ', sprite: '⚖️', tip: 'P が 弦 CD の 中点なら PC ＝ PD → PA × PB ＝ PC²（PC を 2回 掛ける）' }, boss: { name: 'ゲンオウ', sprite: '🏰' } },
   { ch: 3, lv: 3, title: '第3章 円の 外部の 点（式）', forms: ['oEq', 'oPB', 'oEqN'], plays: [['oEq', 'oPB'], ['oPB', 'oEqN'], ['oEqN', 'MAB']], noFirst: ['oEqN'],
     mab: { form: 'oEqX', name: 'カッコ', sprite: '🔗', tip: 'CD ＝ x の ときは PD ＝ PC ＋ x を かっこに 入れて 掛ける' }, boss: { name: 'ガイブオウ', sprite: '🗼' } },
   { ch: 4, lv: 4, title: '第4章 円の 外部の 点（長さ）', forms: ['oLenP', 'oLenA'], plays: [['oLenP', 'oLenP'], ['oLenA', 'oLenA'], ['oLenA', 'MAB']], noFirst: ['oLenA'],
@@ -1094,21 +1133,21 @@ NORM_CH.forEach(c => c.forms.forEach(f => { FORM_LV[f] = c.lv; }));
 NORM_CH.forEach(c => { if (c.mab) FORM_LV[c.mab.form] = c.lv; });
 const MAB_FORMS = NORM_CH.map(c => c.mab.form);
 const TAP_FORMS = [];
-const TWO = ['oLenA', 'oLenD', 'iLenW', 'iDia', 'tRoot', 'tPB', 'tAB'];   // 連れ問（① → ②）
+const TWO = ['iLen', 'iLenX', 'iLenW', 'iDia', 'iMid', 'oLenP', 'oLenA', 'oLenD', 'tRoot', 'tPB', 'tAB'];   // 連れ問（① → ②）
 const MONSTERS = [
   ['iEq', 'クミアワセ', '🤝', '同じ 弦の 上の 2つを 掛ける：PA × PB ＝ PC × PD'],
   ['iEqC', 'ナマエダマシ', '🎭', '名前の 順では なく、図で 同じ 直線の 上の 2点を 組に する'],
   ['iEqN', 'シキツクリ', '✏️', '数を 入れて 式を 作る（同じ 直線の 上の 2つを 掛ける）'],
   ['iEqT', 'ヨケイナセン', '🧶', '余分な 線が あっても、掛けるのは 同じ 弦の 上の 2つ'],
-  ['iLen', 'ゲンノナガサ', '📏', 'PA × PB ＝ PC × PD に 数を 入れて、わり算で 求める'],
+  ['iLen', 'ゲンノナガサ', '📏', '① PA × PB ＝ PC × PD に 数を 入れる　② 両辺を わる'],
   ['iLenX', 'ヨケイナカズ', '🎲', 'AC の 長さは 使わない。P から はかった 長さ だけで 式を 作る'],
-  ['iLenW', 'ヒキダシ', '📦', '① PB ＝ AB − PA　② PA × PB ＝ PC × PD'],
+  ['iLenW', 'ヒキダシ', '📦', '掛けるのは AB では なく PB（＝ AB − PA）。かっこに 入れて 掛ける'],
   ['iDia', 'チョッケイ', '🌞', '直径の 上：PC ＝ 半径 − OP、PD ＝ 半径 ＋ OP → PA × PB ＝ PC × PD'],
   ['oEq', 'ソトカラ', '🏹', '外部の 点でも PA × PB ＝ PC × PD（どれも P から はかる）'],
   ['oPB', 'ピーカラビー', '📐', 'PB は P から B まで：PB ＝ PA ＋ AB'],
   ['oEqN', 'ソトシキ', '🧮', 'AB では なく PB（＝ PA ＋ AB）を 掛ける'],
-  ['oLenP', 'ソトノナガサ', '🎯', '外部の 点でも PA × PB ＝ PC × PD に 数を 入れる'],
-  ['oLenA', 'ツギタシ', '🧩', '① PB ＝ PA ＋ AB　② PA × PB ＝ PC × PD'],
+  ['oLenP', 'ソトノナガサ', '🎯', '外部の 点でも ① PA × PB ＝ PC × PD に 数を 入れる　② 両辺を わる'],
+  ['oLenA', 'ツギタシ', '🧩', '掛けるのは PB（＝ PA ＋ AB）。かっこに 入れて 掛けて から、両辺を わる'],
   ['tEq', 'ニジョウ', '🔂', '接線の とき：PA × PB ＝ PT²（PT を 2回 掛ける）'],
   ['tEqN', 'セツシキ', '🖊️', '数を 入れて 式を 作る：PA × PB ＝ x²'],
   ['tEqA', 'ノビセン', '🪜', '接線の ときも、AB では なく PB（＝ PA ＋ AB）を 掛ける'],
@@ -1190,11 +1229,12 @@ function classify(p, ans) { return { types: p.options[ans.opt].types.slice() }; 
 const TYPE_TEXT = {
   cross: '同じ 直線の 上の 2つを 掛ける（ちがう 直線の 点と 組に しない）', sum: '足すのでは なく 掛ける', letters: '名前の 順で 決めない（図で 同じ 直線の 上の 2点を 見る）',
   fromP: 'AB や CD では なく、P から はかった PB、PD を 掛ける', fromPh: 'PD は P から D まで（PC ＋ CD）',
-  inv: '分子と 分母が 逆（PC で わる）', subR: '引くのでは なく、同じ 直線の もう 1つの 長さで わる', noDiv: '掛けた あと、同じ 直線の もう 1つの 長さで わる',
+  inv: '分子と 分母が 逆（PC で わる）', subR: '引くのでは なく、同じ 直線の もう 1つの 長さで わる', vNoDiv: 'それは 掛けた 値（x に 掛けて ある 数で わる）', vSub: '足したり 引いたり では なく、x に 掛けて ある 数で わる',
+  mSq: 'PC ＝ PD だから PC × PD ＝ x × x（x を 2回 掛ける）', mTwice: '2倍では なく 2乗（PC × PD ＝ x × x）',
   ab: 'AB の ままでは ない（PB ＝ PA ＋ AB）', subAB: '引くのでは なく 足す（PB ＝ PA ＋ AB）', mulAB: '掛けるのは まだ（先に PB ＝ PA ＋ AB）',
   noRoot: 'それは PC² の 値（2乗して その 数に なる 数が PC）', half: '2 で わるのでは ない（2乗して その 数に なる 数が PC）',
   extra: 'AC や DB は 使わない（掛けるのは P から はかった 長さ だけ）',
-  wAB: 'AB の ままでは ない（PB ＝ AB − PA）', wAdd: '足すのでは なく 引く（PB ＝ AB − PA）', wTimes: '掛けるのは まだ（先に PB ＝ AB − PA）', wMul: 'AB では なく、P から はかった PB を 掛ける',
+  wAdd: '足すのでは なく 引く（PB ＝ AB − PA）', wMul: 'AB では なく、P から はかった PB を 掛ける',
   dR: 'PD は 半径の ままでは ない（PD ＝ 半径 ＋ OP）', dOP: 'PC は 半径から OP を 引いた 長さ（PC ＝ 半径 − OP）', dDia: 'PD は 直径の ままでは ない（PD ＝ 半径 ＋ OP）', dMul: '掛けるのは、P から はかった PC と PD（半径や OP では ない）',
   noSub: 'それは PD の 長さ（CD ＝ PD − PC）', addCD: '足すのでは なく 引く（CD ＝ PD − PC）', pcOnly: 'それは PC の 長さ（CD ＝ PD − PC）', near: 'もう一度 式を 作って 計算する',
   noSq: '接線の PT は 2回 掛ける（PT × PT ＝ PT²）', fromPt: 'AB では なく、P から はかった PB を 掛ける', twice: '2倍では なく 2乗（PT × PT）', sqWrong: '2乗するのは 接線の PT（PA では ない）',
@@ -1203,8 +1243,8 @@ const TYPE_TEXT = {
   noDivT: 'それは PT² の 値（PA で わる）', subT: '足したり 引いたり では なく、PA で わる',
   noSubT: 'それは PB の 長さ（AB ＝ PB − PA）', addT: '足すのでは なく 引く（AB ＝ PB − PA）', paOnly: 'それは PA の 長さ（AB ＝ PB − PA）',
 };
-const MASTER_TEXT = { cross: '同じ 直線の 2つ', sum: '掛ける', letters: '図で 見る', fromP: 'P から はかる', fromPh: 'P から はかる', inv: '式の 変形', subR: 'わり算', noDiv: 'わり算',
-  ab: 'PB ＝ PA ＋ AB', subAB: 'PB ＝ PA ＋ AB', mulAB: 'PB ＝ PA ＋ AB', noRoot: '2乗', half: '2乗', extra: 'P から はかる', wAB: 'PB ＝ AB − PA', wAdd: 'PB ＝ AB − PA', wTimes: 'PB ＝ AB − PA', wMul: 'P から はかる', dR: 'PD ＝ 半径 ＋ OP', dOP: 'PC ＝ 半径 − OP', dDia: 'PD ＝ 半径 ＋ OP', dMul: 'P から はかる', noSub: 'CD ＝ PD − PC', addCD: 'CD ＝ PD − PC', pcOnly: 'CD ＝ PD − PC', near: '計算',
+const MASTER_TEXT = { cross: '同じ 直線の 2つ', sum: '掛ける', letters: '図で 見る', fromP: 'P から はかる', fromPh: 'P から はかる', inv: '式の 変形', subR: 'わり算', vNoDiv: 'わり算', vSub: 'わり算', mSq: 'x を 2回', mTwice: 'x を 2回',
+  ab: 'PB ＝ PA ＋ AB', subAB: 'PB ＝ PA ＋ AB', mulAB: 'PB ＝ PA ＋ AB', noRoot: '2乗', half: '2乗', extra: 'P から はかる', wAdd: 'PB ＝ AB − PA', wMul: 'P から はかる', dR: 'PD ＝ 半径 ＋ OP', dOP: 'PC ＝ 半径 − OP', dDia: 'PD ＝ 半径 ＋ OP', dMul: 'P から はかる', noSub: 'CD ＝ PD − PC', addCD: 'CD ＝ PD − PC', pcOnly: 'CD ＝ PD − PC', near: '計算',
   noSq: 'PT を 2回', fromPt: 'P から はかる', twice: 'PT を 2回', sqWrong: 'PT を 2回', noRootT: '2乗', halfT: '2乗', rootInt: '√', rootExtra: '√', noDivT: 'わり算', subT: 'わり算', noSubT: 'AB ＝ PB − PA', addT: 'AB ＝ PB − PA', paOnly: 'AB ＝ PB − PA' };
 function describe(p, cls) { return rename(cls.types.map(t => TYPE_TEXT[t]).join('、'), p.prm && p.prm.nm); }
 function masterText(t, p) { return rename(MASTER_TEXT[t], p && p.prm && p.prm.nm); }
