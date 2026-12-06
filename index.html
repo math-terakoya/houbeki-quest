@@ -536,7 +536,7 @@ padding: 14px 0; text-shadow: 3px 3px 0 #400; animation: warn 2s forwards;
 'use strict';
 // 方べきクエスト：方べきの定理Ⅰ（点 P を 通る 2本の 直線が 円と 2点ずつで 交わる。PA × PB ＝ PC × PD）
 // P が 円の 内部（第1・2章）と 外部（第3・4章）。判断は「同じ 直線の 上の 2つを 掛ける」「長さは P から はかる」
-// 第5章は 方べきの定理Ⅱ（接線。PA × PB ＝ PT²）。答え方は 選択肢だけ
+// 第5章は 片方が 接線の とき（PA × PB ＝ PT²）。答え方は 選択肢だけ
 // 暗算（頭の 中で 2手 以上）は させない：長さを 答える 問いは、1手 前の 式を 問題文に 出して から（2026-12-05 先生）
 const FIG = { ASPECT: 0.66 };
 function mulberry32(seed) {
@@ -695,7 +695,7 @@ const solveX = (n, s, right, nx) => ({ opts: lenOpts(right, [[n, 'vNoDiv'], [n -
 
 // ---------- 問題（形ごと）：fig・options・文・理由・確かめ用 ----------
 const IN_FORMS = ['iEq', 'iEqC', 'iEqN', 'iEqT', 'iEqR', 'iLen', 'iLenX', 'iLenW', 'iDia', 'iMid'];
-// ---------- 第5章 方べきの定理Ⅱ（P から ひいた 接線 PT と、円と A、B で 交わる 直線）----------
+// ---------- 第5章 片方が 接線の とき（P から ひいた 接線 PT と、円と A、B で 交わる 直線）----------
 function makeT(q) {
   const m = q.mode, f = figBase(), more = [];
   const a = q.a, b = q.b, ab = b - a, n = a * b, tv = Math.sqrt(n), tR = fmtRoot(n), sq = tR[0] !== '√';
@@ -1150,7 +1150,7 @@ const CHAPTERS = [
     mab: { form: 'oEqX', name: 'カッコ', sprite: '🔗', tip: 'CD ＝ x の ときは PD ＝ PC ＋ x を かっこに 入れて 掛ける' }, boss: { name: 'ガイブオウ', sprite: '🗼' } },
   { ch: 4, lv: 4, title: '第4章 円の 外部の 点（長さ）', forms: ['oLenP', 'oLenA'], plays: [['oLenP', 'oLenP'], ['oLenA', 'oLenA'], ['oLenA', 'MAB']], noFirst: ['oLenA'],
     mab: { form: 'oLenD', name: 'ヒキザン', sprite: '✂️', tip: '方べきの 定理で 出るのは PD。CD ＝ PD − PC' }, boss: { name: 'カッセンオウ', sprite: '🌋' } },
-  { ch: 5, lv: 5, title: '第5章 方べきの 定理Ⅱ（接線）', forms: ['tEq', 'tEqN', 'tEqA', 'tRoot', 'tPB'], plays: [['tEq', 'tEqN'], ['tEqA', 'tRoot'], ['tPB', 'MAB']], noFirst: ['tEqA', 'tRoot', 'tPB'],   // 2026-12-05：かぎを 外した
+  { ch: 5, lv: 5, title: '第5章 片方が 接線の とき', forms: ['tEq', 'tEqN', 'tEqA', 'tRoot', 'tPB'], plays: [['tEq', 'tEqN'], ['tEqA', 'tRoot'], ['tPB', 'MAB']], noFirst: ['tEqA', 'tRoot', 'tPB'],   // 2026-12-05：かぎを 外した
     mab: { form: 'tAB', name: 'ノコリ', sprite: '🧵', tip: 'AB ＝ x の ときは PB ＝ PA ＋ x を かっこに 入れて 掛ける。AB ＝ PB − PA' }, boss: { name: 'セッセンオウ', sprite: '☄️' } },
   { ch: 6, final: true, title: 'さいごの 章', boss: { name: 'ホウベキノカミ', sprite: '🌕' } },
 ];
