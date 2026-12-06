@@ -270,6 +270,21 @@ padding: 14px 0; text-shadow: 3px 3px 0 #400; animation: warn 2s forwards;
 #progressDisplay { letter-spacing: 0; }
 #controls.three { grid-template-columns: 1fr 1fr 1fr; }
 #controls.three .key.opt { font-size: 20px; font-family: inherit; font-weight: bold; }
+#panelBoard { position: relative; width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border: 2px solid #fff; margin-bottom: 8px; flex: none; }
+#panelPic { width: 100%; height: 100%; display: block; }
+#panelGrid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); perspective: 500px; }
+.pc { background: #1d2f7a; border: 1px solid #000; box-shadow: inset 0 0 0 2px #4a62c8; color: #dfe6ff; font-size: 12px; line-height: 1.3; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 0.7s ease-in, opacity 0.7s ease-in; }
+.pc .ps { color: #ffd84a; font-size: 10px; letter-spacing: 1px; }
+.pc.boss { background: #6a4a00; box-shadow: inset 0 0 0 2px #ffcc33; font-size: 20px; }
+.pc.open { transform: rotateY(90deg); opacity: 0; }
+.pc.noanim { transition: none; }
+.pc.glow { animation: pcGlow 0.3s 4 alternate; }
+@keyframes pcGlow { from { background: #1d2f7a; } to { background: #fff27a; color: #000; box-shadow: inset 0 0 0 2px #fff, 0 0 12px #fff27a; } }
+#panelWord { width: 100%; max-width: 320px; border: 2px solid #ffd84a; padding: 8px 10px; margin-bottom: 10px; transition: opacity 0.8s; }
+#panelWord.hidden { display: none; }
+#panelWord.fade { opacity: 0; }
+#panelWord .pw { color: #fff; font-size: 15px; line-height: 1.7; margin-bottom: 4px; white-space: pre-line; }
+#panelWord .pn { color: #aaa; font-size: 11px; line-height: 1.5; margin-bottom: 0; white-space: pre-line; }
 .zukan-btn { background: #000; border: 2px solid #7fe8ff; color: #7fe8ff; font-family: inherit; font-size: 13px; padding: 6px 10px; margin-bottom: 10px; cursor: pointer; width: 100%; max-width: 360px; }
 .comp { color: #ffd84a; font-size: 15px; letter-spacing: 1px; margin-bottom: 8px; text-shadow: 0 0 10px rgba(255,216,74,0.6); }
 .comp.hidden { display: none; }
@@ -420,8 +435,18 @@ padding: 14px 0; text-shadow: 3px 3px 0 #400; animation: warn 2s forwards;
     <p class="sub" id="mapLV" style="margin-bottom:8px;">ゆうしゃ LV 1</p>
     <p class="comp hidden" id="mapComp"></p>
     <button class="zukan-btn" id="zukanBtn">📖 モンスターずかん</button>
+    <button class="zukan-btn" id="panelBtn">🧩 パネル</button>
     <div class="moji">もじ<button class="moji-btn" data-v="small">小</button><button class="moji-btn" data-v="big">大</button></div>
     <div id="chapterList"></div>
+  </div>
+
+  <div class="overlay hidden" id="panelScreen">
+    <h1 style="font-size:20px;margin-bottom:6px;">🧩 パネル</h1>
+    <p class="sub" id="panelCount" style="margin-bottom:6px;"></p>
+    <div id="panelBoard"><canvas id="panelPic" width="560" height="560"></canvas><div id="panelGrid"></div></div>
+    <p class="sub" id="panelNote" style="margin-bottom:8px;"></p>
+    <div id="panelWord" class="hidden"><p class="pw" id="panelWordText"></p><p class="pn" id="panelWordWho"></p></div>
+    <button class="start-btn" id="panelClose">▶ もどる</button>
   </div>
 
   <div class="overlay hidden" id="zukanScreen">
@@ -1301,7 +1326,23 @@ function record(ctx, p, ok, cls, ms) {
   ctx.log.push(ev);
   return ev;
 }
+// ---------- パネル（★ 1つで 1まい、さいごの ボスで さいごの 1まい。4×4 の 16まい。チェバメネと 同じ。2026-12-06 先生）----------
+// PANEL_ORDER[章−1][★−1] ＝ ひらく ます（0〜15、左上から 横へ）。ばらばらに ひらく
+const PANEL_SIDE = 4, PANEL_ORDER = [[12, 3, 9], [0, 14, 6], [7, 10, 1], [15, 4, 11], [2, 13, 8]], PANEL_BOSS = 5;
+function panelCells() {
+  const r = [];
+  PANEL_ORDER.forEach((row, i) => row.forEach((cell, j) => r.push({ cell, ch: NORM_CH[i].ch, star: j + 1 })));
+  r.push({ cell: PANEL_BOSS, boss: true });
+  return r.sort((a, b) => a.cell - b.cell);
+}
+function panelOpen(pr) {   // ひらいた ますは 記録（★と ボス）から 決める。新しい 保存は しない（前から あそんで いる 人は はじめから ひらいて いる）
+  const open = Array(PANEL_SIDE * PANEL_SIDE).fill(false);
+  PANEL_ORDER.forEach((row, i) => { const n = Math.min(row.length, (pr.stars || {})[NORM_CH[i].ch] || 0); for (let j = 0; j < n; j++) open[row[j]] = true; });
+  if (pr.done) open[PANEL_BOSS] = true;
+  return open;
+}
 G.HbCore = {
+  PANEL_SIDE, PANEL_ORDER, PANEL_BOSS, panelCells, panelOpen,
   FIG, DATA_V, migrateProg, migrateZk, TAP_FORMS, MAB_FORMS, TWO, IN_T, OUT_T, MID_T, EX_T, DIA_T, W_T, TAN_T, TAN_SQ, NAMES, NAMES_T, rename, cfgTan, IN_FORMS, cfgIn, cfgInE, cfgDia, cfgOut, makeQ,
   CHAPTERS, NORM_CH, FORM_LV, MONSTERS, monsterOf, zukanAfter, zukanCount, GEN, genPrm, build, useStep, judge, classify,
   describe, masterText, likeOK, TYPE_TEXT, MASTER_TEXT, MID_HP, FINAL_HP, zakoHP, midHP, finalHP, CRIT, comboBonus, damage, makeSlots, PLAYS,
@@ -1795,6 +1836,7 @@ function showMap() {
   }).join('') + (pr.done ? '<button class="chap reset" id="resetBtn2">🔄 さいしょから あそぶ</button>' : '');
   $('mapLV').textContent = 'ゆうしゃ LV ' + L + '　こうげき力 ' + attack(L) + '　★ ' + starTotal(pr) + '/' + NORM.length * MAX_STAR;
   $('zukanBtn').textContent = '📖 モンスターずかん ' + k.got + '/' + k.all;
+  { const op = C.panelOpen(loadProg()); $('panelBtn').textContent = '🧩 パネル ' + op.filter(Boolean).length + '/' + op.length; }
   $('mapComp').textContent = compText(zk); $('mapComp').classList.toggle('hidden', !compText(zk));
   $('chapterList').innerHTML = items;
   $('chapterList').querySelectorAll('.chap[data-ch]').forEach(b => b.addEventListener('click', () => { $('mapScreen').classList.add('hidden'); state.ctx = C.newContext(); startChapter(+b.dataset.ch); }));
@@ -1836,9 +1878,11 @@ function chapterClear() {
   const c = chap(), pr = loadProg(), before = heroLV();
   state.phase = 'idle';
   const lines = [];
+  state.newPanel = null;
   if (!c.final) {
     const was = allStar(pr), n0 = starsOf(pr, c.ch);
     if (n0 < MAX_STAR) {
+      state.newPanel = C.PANEL_ORDER[NORM.indexOf(c.ch)][n0];
       pr.stars[c.ch] = n0 + 1; pr.gained += 1;
       lines.push('★ ' + (n0 + 1) + '/' + MAX_STAR + ' ゲット！');
       lines.push('LEVEL UP！　LV ' + before + ' → ' + (before + 1) + '　こうげき力 ' + attack(before) + ' → ' + attack(before + 1));
@@ -1847,24 +1891,100 @@ function chapterClear() {
     if (!was && allStar(pr)) lines.push('第1〜' + NORM.length + '章が ★3！　さいごの 章が ひらいた！');
     else if (!allStar(pr)) lines.push('★ ぜんぶで ' + starTotal(pr) + '/' + NORM.length * MAX_STAR);
   } else {
+    if (!pr.done) state.newPanel = C.PANEL_BOSS;
     pr.done = true;
     lines.push('GAME CLEAR!　同じ 直線の 2つを 掛け、P から はかりし者よ、その ちえに えいこう あれ。');
   }
+  if (state.newPanel != null) lines.push(c.final ? '🧩 さいごの パネルが ひらく！' : '🧩 パネルが 1まい ひらく！');
   const k = C.zukanCount(loadZk());
   lines.push('📖 ずかん ' + k.got + '/' + k.all + (compText(loadZk()) ? '　' + compText(loadZk()) : ''));
   saveProg(pr);
   $('clearHero').textContent = c.boss.sprite;
   $('clearTitle').textContent = c.boss.name + 'を たおした！';
   $('clearText').textContent = lines.join('\n');
-  $('resetBtn1').classList.toggle('hidden', !c.final);
+  $('resetBtn1').classList.toggle('hidden', !c.final || state.newPanel != null);   // さいごの 1まいを 見る 前に 消さない（さいしょから は 章えらびに ある）
+  $('clearBtn').textContent = state.newPanel != null ? '▶ パネルを ひらく' : '▶ しょうえらびへ';
   $('againBtn').classList.toggle('hidden', !!c.final);
   $('againBtn').textContent = starsOf(pr, c.ch) < MAX_STAR ? '🔁 もう一回（★' + (starsOf(pr, c.ch) + 1) + ' へ）' : '🔁 もう一回';
   $('clearScreen').classList.remove('hidden');
 }
+// ---------- パネル（★ 1つで 1まい。ぜんぶ ひらくと 絵と ことば）----------
+// ことば：プロクロス『ユークリッド原論 第1巻 注解』（5世紀）が 伝える 話（王 プトレマイオス1世への 答え）。ユークリッド 本人の 書いた ものには ない ので「伝えられる」と 書く
+// 絵：バーン『ユークリッド原論』（1847年）の やり方（文字の かわりに 赤・黄・青・黒で ぬり分ける）を まねて、第3巻 命題35・36 の 形を かいた
+const WORD = { text: '幾何学に 王道なし。', who: 'ユークリッド（紀元前300年ごろ）の ことばと 伝えられる\nプロクロス『原論 第1巻 注解』（5世紀）より\n絵は バーン『ユークリッド原論』（1847年）の 色の ぬり分けを まねた' };
+let panelThen = null, panelTimers = [];
+function drawPanelPic() {
+  const cv = $('panelPic'), g = cv.getContext('2d'), W = cv.width;
+  const RED = '#d8352a', YEL = '#f0b414', BLU = '#1f5fa8', BLK = '#22201c', INK = '#3a342a';
+  g.fillStyle = '#f1e6cc'; g.fillRect(0, 0, W, W);
+  const rnd = C.mulberry32(1847);
+  for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(120,90,40,' + (0.03 + 0.07 * rnd()) + ')'; const r = 1 + 3 * rnd(); g.fillRect(rnd() * W, rnd() * W, r, r); }
+  g.strokeStyle = '#b9a67c'; g.lineWidth = 3; g.strokeRect(14, 14, W - 28, W - 28);
+  const ln = (a, b, col, w) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'butt'; g.stroke(); };
+  const circ = (o, r) => { g.beginPath(); g.arc(o[0], o[1], r, 0, 7); g.strokeStyle = INK; g.lineWidth = 3; g.stroke(); };
+  const hit = (o, r, p, th) => {   // P を 通る 向き th の 直線と 円の 交点（P に 近い 順では なく、向きの 前・後ろ）
+    const u = [Math.cos(th), Math.sin(th)], d = [p[0] - o[0], p[1] - o[1]], b = d[0] * u[0] + d[1] * u[1], q = Math.sqrt(b * b - (d[0] * d[0] + d[1] * d[1] - r * r));
+    return [[p[0] + (-b + q) * u[0], p[1] + (-b + q) * u[1]], [p[0] + (-b - q) * u[0], p[1] + (-b - q) * u[1]]];
+  };
+  const dot = (q, col) => { g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fillStyle = col || INK; g.fill(); };
+  const WL = 9;
+  // 左：命題35（弦が 円の 内部で 交わる）
+  const O1 = [150, 185], R1 = 112, P1 = [172, 222];
+  circ(O1, R1);
+  const [A1, B1] = hit(O1, R1, P1, -2.2), [C1, D1] = hit(O1, R1, P1, -0.35);
+  ln(P1, A1, RED, WL); ln(P1, B1, YEL, WL); ln(P1, C1, BLU, WL); ln(P1, D1, BLK, WL); dot(P1);
+  // 右：命題36（円の 外部の 点から 接線と、円と 2点で 交わる 直線）
+  const O2 = [420, 150], R2 = 92, P2 = [322, 318];
+  circ(O2, R2);
+  const dp = Math.hypot(P2[0] - O2[0], P2[1] - O2[1]), base = Math.atan2(O2[1] - P2[1], O2[0] - P2[0]), tl = Math.sqrt(dp * dp - R2 * R2), ta = base + Math.asin(R2 / dp);
+  const T2 = [P2[0] + tl * Math.cos(ta), P2[1] + tl * Math.sin(ta)];
+  const [B2, A2] = hit(O2, R2, P2, base - 0.22);
+  ln(P2, A2, RED, WL); ln(A2, B2, YEL, WL); ln(P2, T2, BLU, WL); dot(P2);
+  // 式：文字の かわりに 色の 線（バーンの やり方）
+  g.font = 'bold 34px "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK;
+  const bar = (x, y, w, cols) => { const n = cols.length; cols.forEach((c, i) => ln([x + w * i / n, y], [x + w * (i + 1) / n, y], c, 10)); };
+  const y1 = 400, y2 = 480;
+  bar(52, y1, 70, [RED]); g.fillText('×', 144, y1); bar(166, y1, 70, [YEL]); g.fillText('＝', 264, y1); bar(292, y1, 70, [BLU]); g.fillText('×', 384, y1); bar(406, y1, 70, [BLK]);
+  bar(52, y2, 70, [RED]); g.fillText('×', 144, y2); bar(166, y2, 110, [RED, YEL]); g.fillText('＝', 304, y2); bar(332, y2, 70, [BLU]); g.fillText('×', 424, y2); bar(446, y2, 70, [BLU]);
+  g.font = 'bold 20px "Times New Roman", serif'; g.fillStyle = '#7a6a48'; g.fillText('EUCLID  III. 35   III. 36', W / 2, 528);
+}
+function showPanel(opt) {
+  opt = opt || {};
+  panelTimers.forEach(clearTimeout); panelTimers = [];
+  const pr = loadProg(), open = C.panelOpen(pr), n = open.filter(Boolean).length, all = n === open.length, rv = opt.reveal;
+  drawPanelPic();
+  $('panelGrid').innerHTML = C.panelCells().map(c => '<div class="pc' + (c.boss ? ' boss' : '') + (open[c.cell] && c.cell !== rv ? ' open noanim' : '') + '" data-cell="' + c.cell + '">'
+    + (c.boss ? C.CHAPTERS[C.CHAPTERS.length - 1].boss.sprite : '<span>' + c.ch + '</span><span class="ps">' + '★'.repeat(c.star) + '</span>') + '</div>').join('');
+  $('panelCount').textContent = 'ひらいた パネル ' + n + '/' + open.length;
+  $('panelNote').textContent = all ? '' : '★を 1つ とる ごとに 1まい ひらく（数字は 章）。さいごの 1まいは さいごの ボス';
+  $('panelNote').classList.toggle('hidden', all);
+  $('panelWordText').textContent = WORD.text; $('panelWordWho').textContent = WORD.who;
+  $('panelWord').classList.toggle('hidden', !all); $('panelWord').classList.toggle('fade', all && rv != null);
+  $('panelClose').textContent = rv != null ? '▶ つぎへ' : '▶ もどる';
+  panelThen = opt.then || null;
+  $('panelScreen').classList.remove('hidden'); $('panelScreen').scrollTop = 0;
+  if (rv != null) {
+    const el = $('panelGrid').querySelector('[data-cell="' + rv + '"]');
+    panelTimers.push(setTimeout(() => el.classList.add('glow'), 350));
+    panelTimers.push(setTimeout(() => { el.classList.remove('glow'); el.classList.add('open'); }, 1600));
+    if (all) panelTimers.push(setTimeout(() => $('panelWord').classList.remove('fade'), 2400));
+  }
+}
+function closePanel() {
+  panelTimers.forEach(clearTimeout); panelTimers = [];
+  $('panelScreen').classList.add('hidden');
+  const f = panelThen; panelThen = null; if (f) f();
+}
+function afterPanel(f) {   // クリア画面の あと：今回 ひらく パネルが あれば 先に 見せる
+  if (state.newPanel == null) { f(); return; }
+  const cell = state.newPanel; state.newPanel = null;
+  showPanel({ reveal: cell, then: f });
+}
 function resetAll() {
+  state.newPanel = null;
   memProg = newProg(); memZk = { _v: C.DATA_V };
   try { [PROG_KEY, ZK_KEY, TUT_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) { /* 消せなくても その回は 最初から */ }
-  ['resetScreen', 'clearScreen', 'mapScreen'].forEach(id => $(id).classList.add('hidden'));
+  ['resetScreen', 'clearScreen', 'mapScreen', 'panelScreen'].forEach(id => $(id).classList.add('hidden'));
   state.ctx = C.newContext(); state.phase = 'idle';
   renderTitleComp();
   $('titleScreen').classList.remove('hidden');
@@ -1962,7 +2082,7 @@ optBtns.forEach((b, i) => b.addEventListener('click', () => {
   state.opt = i; renderControls();
 }));
 $('decideBtn').addEventListener('click', submit);
-$('againBtn').addEventListener('click', () => { $('clearScreen').classList.add('hidden'); state.ctx = C.newContext(); startChapter(state.ch); });
+$('againBtn').addEventListener('click', () => { $('clearScreen').classList.add('hidden'); afterPanel(() => { state.ctx = C.newContext(); startChapter(state.ch); }); });
 $('ruleBtn').addEventListener('click', () => $('ruleScreen').classList.remove('hidden'));
 $('ruleClose').addEventListener('click', () => $('ruleScreen').classList.add('hidden'));
 $('ruleDef').addEventListener('click', () => { $('ruleScreen').classList.add('hidden'); openDef('▶ もどる'); });
@@ -1978,7 +2098,9 @@ $('skipTut').addEventListener('click', () => { if (state.tut) endTutorial(); });
 $('goBtn').addEventListener('click', () => { $('tutDoneScreen').classList.add('hidden'); endTutorial(); });
 $('retryBtn').addEventListener('click', () => { $('gameOverScreen').classList.add('hidden'); startChapter(state.ch); });
 $('toMapBtn').addEventListener('click', () => { $('gameOverScreen').classList.add('hidden'); gameEl.classList.remove('boss-mid', 'boss-final'); showMap(); });
-$('clearBtn').addEventListener('click', () => { $('clearScreen').classList.add('hidden'); showMap(); });
+$('clearBtn').addEventListener('click', () => { $('clearScreen').classList.add('hidden'); afterPanel(showMap); });
+$('panelBtn').addEventListener('click', () => { $('mapScreen').classList.add('hidden'); showPanel({ then: showMap }); });
+$('panelClose').addEventListener('click', closePanel);
 $('resetBtn1').addEventListener('click', () => $('resetScreen').classList.remove('hidden'));
 $('resetYes').addEventListener('click', resetAll);
 $('resetNo').addEventListener('click', () => $('resetScreen').classList.add('hidden'));
@@ -1997,7 +2119,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (e.repeat) return;
   if (!$('resetScreen').classList.contains('hidden') || !$('mapScreen').classList.contains('hidden') || !$('quitScreen').classList.contains('hidden')) return;
-  const overlayBtn = { defScreen: 'defClose', ruleScreen: 'ruleClose', zukanScreen: 'zukanClose', titleScreen: 'startBtn', tutDoneScreen: 'goBtn', clearScreen: 'clearBtn', gameOverScreen: 'retryBtn' };
+  const overlayBtn = { defScreen: 'defClose', ruleScreen: 'ruleClose', zukanScreen: 'zukanClose', panelScreen: 'panelClose', titleScreen: 'startBtn', tutDoneScreen: 'goBtn', clearScreen: 'clearBtn', gameOverScreen: 'retryBtn' };
   for (const id in overlayBtn) if (!$(id).classList.contains('hidden')) { $(overlayBtn[id]).click(); return; }
   if (state.phase === 'next') next();
   else if (state.phase === 'play' && e.key === 'Enter') submit();
